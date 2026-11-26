@@ -1,0 +1,272 @@
+{
+  "name": "A44 Expense Approval Router",
+  "nodes": [
+    {
+      "id": "e93ed277-1f74-5ae3-884f-f79a8676115c",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "639559d8-4e74-5125-b749-cf467d6b8a62",
+      "name": "Get expense claims",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/expenses",
+        "options": {}
+      }
+    },
+    {
+      "id": "e030128a-00bb-5fd3-9ce0-635a474faa8c",
+      "name": "How big is it?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d2d86fa0-c2a2-458b-a25c-97e508bb36cb",
+                    "leftValue": "={{ $json.amount }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "lt"
+                    },
+                    "rightValue": 1000
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "auto"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bf932f22-79a6-4086-8d81-9e49b7844e31",
+                    "leftValue": "={{ $json.amount }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "lt"
+                    },
+                    "rightValue": 10000
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "manager"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "finance head"
+        }
+      }
+    },
+    {
+      "id": "3f8420cc-0425-538e-99c1-ad3c86732849",
+      "name": "Auto-approved",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c26d9c4d-7f86-40f8-a79e-2dddebd5d758",
+              "name": "decision",
+              "value": "approved",
+              "type": "string"
+            },
+            {
+              "id": "ab18e4f4-861e-41bc-bb46-46a465720e1b",
+              "name": "by",
+              "value": "policy",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "8a55547b-2d60-58eb-8768-577fb45174db",
+      "name": "Ask the manager",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        370
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "manager@parottasalna.example",
+        "subject": "=Approve ₹{{ $json.amount }} for {{ $json.employee }}?",
+        "emailFormat": "text",
+        "options": {},
+        "text": "={{ $json.category }}: {{ $json.note }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "93d9c78d-f88c-5b0e-8b51-7e6776bdd359",
+      "name": "Ask the finance head",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        540
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "finance-head@parottasalna.example",
+        "subject": "=Big claim: ₹{{ $json.amount }} for {{ $json.employee }}",
+        "emailFormat": "text",
+        "options": {},
+        "text": "={{ $json.category }}: {{ $json.note }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "2d4240e0-7ab0-5108-892a-46a7f1b37863",
+      "name": "Log the routing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/finance",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Expense routed\", \"employee\": $(\"Get expense claims\").item.json.employee } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get expense claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get expense claims": {
+      "main": [
+        [
+          {
+            "node": "How big is it?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "How big is it?": {
+      "main": [
+        [
+          {
+            "node": "Auto-approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask the manager",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask the finance head",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the manager": {
+      "main": [
+        [
+          {
+            "node": "Log the routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the finance head": {
+      "main": [
+        [
+          {
+            "node": "Log the routing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "dd4ab1e6491b5a"
+}

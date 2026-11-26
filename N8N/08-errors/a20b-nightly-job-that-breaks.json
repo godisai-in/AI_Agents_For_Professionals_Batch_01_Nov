@@ -1,0 +1,57 @@
+{
+  "name": "A20b Nightly Job That Breaks",
+  "nodes": [
+    {
+      "id": "ddcaa42b-2604-5b5a-81a5-553439e74106",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "nightly-job",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "053277b2-c8f3-5c69-a278-1abbcd89b7e8"
+    },
+    {
+      "id": "fec54d3d-b007-584d-ae06-e73f00c19ad2",
+      "name": "Call the payments check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/status/payments",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Call the payments check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "f4b8e2583b3d53"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "ae724c693ca75f"
+}

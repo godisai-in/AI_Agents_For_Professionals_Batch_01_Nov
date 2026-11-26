@@ -1,0 +1,117 @@
+{
+  "name": "A55 Bilingual Announcement",
+  "nodes": [
+    {
+      "id": "925b5787-6896-5122-ae3d-684f27e67954",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "announce",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "fa1f338f-be15-58d7-aba7-d8f38395225a"
+    },
+    {
+      "id": "96916008-02d1-5275-88d2-79024d54f5ee",
+      "name": "Translate to Tamil",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You translate announcements into Tamil.\" }, { \"role\": \"user\", \"content\": $json.body.text } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "e80649bb-f27e-5d29-82b6-fe750160515a",
+      "name": "Post both versions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/announcements",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"english\": $(\"Webhook\").item.json.body.text, \"tamil\": $json.choices[0].message.content } }}"
+      }
+    },
+    {
+      "id": "9b3736bd-1eff-5ec2-9520-de1c050252ed",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"posted\": true } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Translate to Tamil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Translate to Tamil": {
+      "main": [
+        [
+          {
+            "node": "Post both versions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post both versions": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "d571d467202a5f"
+}

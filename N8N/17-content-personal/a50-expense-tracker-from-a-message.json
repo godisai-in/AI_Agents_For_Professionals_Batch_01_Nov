@@ -1,0 +1,163 @@
+{
+  "name": "A50 Expense Tracker From A Message",
+  "nodes": [
+    {
+      "id": "2d0a5203-f809-51a5-9586-8f6848c897e9",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "spent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "f0ba746c-333a-5ef8-873f-a993e086543d"
+    },
+    {
+      "id": "d04784d0-64f2-5fcd-b021-4a55d9d7c1d3",
+      "name": "Read the message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const text = String($json.body.text || '');\nconst m = text.match(/(\\d+(?:\\.\\d+)?)\\s*(?:rs|inr|₹)?\\s*(?:on|for)?\\s*(.*)/i);\nif (!m) throw new Error('Could not find an amount in: ' + text);\nconst note = m[2].trim() || 'misc';\nconst cats = { food: /lunch|dinner|coffee|tea|snack|biryani/i, travel: /cab|bus|train|auto|petrol/i, bills: /bill|recharge|rent/i };\nconst category = Object.keys(cats).find(k => cats[k].test(note)) || 'other';\nreturn [{ json: { amount: Number(m[1]), note, category, date: $now.toFormat('yyyy-MM-dd') } }];"
+      }
+    },
+    {
+      "id": "684dab60-7ff6-52bf-88a4-e1a7eec9da49",
+      "name": "Save the expense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/my-expenses",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "ad3dd5bc-9638-5f07-bdad-f7ad2457d205",
+      "name": "Read all expenses",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/store/my-expenses",
+        "options": {}
+      }
+    },
+    {
+      "id": "b6b3bc55-695b-57ca-94b2-ed65d1438fc7",
+      "name": "Add up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst total = rows.reduce((s, r) => s + r.amount, 0);\nreturn [{ json: { reply: `Saved ₹${$('Read the message').item.json.amount} (${$('Read the message').item.json.category}). Total so far: ₹${total} in ${rows.length} entries.` } }];"
+      }
+    },
+    {
+      "id": "6c0b4ea7-b717-50cc-b143-5dd858d95df3",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the message": {
+      "main": [
+        [
+          {
+            "node": "Save the expense",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the expense": {
+      "main": [
+        [
+          {
+            "node": "Read all expenses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read all expenses": {
+      "main": [
+        [
+          {
+            "node": "Add up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add up": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "0f915b44249452"
+}

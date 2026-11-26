@@ -1,0 +1,208 @@
+{
+  "name": "A17 CSV To Excel Round Trip",
+  "nodes": [
+    {
+      "id": "7b21ecac-c0ef-5fe6-afc4-0123ff55d39f",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "49144995-bbf3-5742-8105-0f4bda6aa80a",
+      "name": "Download sales.csv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/files/sales.csv",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "9627c46a-ac70-5505-b3e9-9ed26f936b35",
+      "name": "Read CSV",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "72d3ea90-718f-543b-874b-c04b01853d85",
+      "name": "Text to numbers",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b9240c5b-4303-4061-b63b-a4b27457d0e5",
+              "name": "units",
+              "value": "={{ Number($json.units) }}",
+              "type": "number"
+            },
+            {
+              "id": "6153fe88-e981-48d1-869f-4717565f5929",
+              "name": "price",
+              "value": "={{ Number($json.price) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "5c2d08fe-2642-5a07-826f-1c2fe43ad16b",
+      "name": "Revenue per region",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "units"
+            }
+          ]
+        },
+        "options": {},
+        "fieldsToSplitBy": "region"
+      }
+    },
+    {
+      "id": "ce326009-1f7a-5b39-8f18-a90086604382",
+      "name": "Make Excel file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "regions.xlsx",
+          "sheetName": "Units by region"
+        }
+      }
+    },
+    {
+      "id": "9ce18954-c38b-5364-aa58-f171ded498fc",
+      "name": "Read it back",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Download sales.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download sales.csv": {
+      "main": [
+        [
+          {
+            "node": "Read CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CSV": {
+      "main": [
+        [
+          {
+            "node": "Text to numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text to numbers": {
+      "main": [
+        [
+          {
+            "node": "Revenue per region",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revenue per region": {
+      "main": [
+        [
+          {
+            "node": "Make Excel file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make Excel file": {
+      "main": [
+        [
+          {
+            "node": "Read it back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "0cc841fcbb5053"
+}

@@ -1,0 +1,131 @@
+{
+  "name": "A12 Headline Word Counter",
+  "nodes": [
+    {
+      "id": "94145fb1-a3f7-5e7d-96d7-feffc787444c",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dfccad81-08cb-517e-97ce-815ffccd90ce",
+      "name": "Read RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "url": "http://mock:8000/rss.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "c60fc43d-3924-5f03-a4f0-c85b5fc85bf3",
+      "name": "Count words",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const stop = new Set(['the','a','an','and','of','to','in','for','your','why','new']);\nconst counts = {};\nfor (const { json } of $input.all()) {\n  for (const word of json.title.toLowerCase().split(/\\W+/)) {\n    if (word.length > 2 && !stop.has(word)) counts[word] = (counts[word] || 0) + 1;\n  }\n}\nreturn Object.entries(counts).map(([word, count]) => ({ json: { word, count } }));"
+      }
+    },
+    {
+      "id": "7a7fa9cb-0dbd-5829-9b14-e9aaccb976a3",
+      "name": "Most used first",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "count",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f5cd8fd5-1d4e-554a-bb15-bf43773cb4bf",
+      "name": "Top 5",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "maxItems": 5
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Read RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read RSS": {
+      "main": [
+        [
+          {
+            "node": "Count words",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count words": {
+      "main": [
+        [
+          {
+            "node": "Most used first",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Most used first": {
+      "main": [
+        [
+          {
+            "node": "Top 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "e08edbdf161954"
+}

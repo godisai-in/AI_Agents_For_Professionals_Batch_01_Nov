@@ -1,0 +1,261 @@
+{
+  "name": "A29 Sync Orders To Postgres",
+  "nodes": [
+    {
+      "id": "b2f98868-7214-53eb-8d04-fa1545429063",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "42de56f1-534e-541f-a5c6-570cdc4f930f",
+      "name": "Get all orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/orders",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.has_more }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "feecbce6-68c7-5e6d-bc88-3828683ec93b",
+      "name": "One item per order",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "019ca7ee-a609-53e5-805c-47fbff07b519",
+      "name": "Match table columns",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5521176-ca8e-4c09-8459-da529a5f8381",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "a76db0af-8edd-42f8-8464-73d8d6a0c8d6",
+              "name": "customer",
+              "value": "={{ $json.customer }}",
+              "type": "string"
+            },
+            {
+              "id": "f20ff360-4884-4738-99df-ce3e6936dcb3",
+              "name": "city",
+              "value": "={{ $json.city }}",
+              "type": "string"
+            },
+            {
+              "id": "1bb6ae30-d20b-4413-840f-8e14510c0276",
+              "name": "sku",
+              "value": "={{ $json.sku }}",
+              "type": "string"
+            },
+            {
+              "id": "9ae9463c-aa8c-4ad0-a27a-2dda160855af",
+              "name": "qty",
+              "value": "={{ $json.qty }}",
+              "type": "number"
+            },
+            {
+              "id": "199d958a-521c-4950-94cf-ee393157eddc",
+              "name": "amount",
+              "value": "={{ $json.amount }}",
+              "type": "number"
+            },
+            {
+              "id": "f34b7bb7-dcd0-4a60-a03d-7366d76d403f",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "59b649c7-3d41-4020-be3e-b8a450ff5090",
+              "name": "created_at",
+              "value": "={{ $json.created_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c891e005-3f3c-50d4-98d1-c7eb15e06f38",
+      "name": "Upsert into orders",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "name",
+          "value": "orders"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "a11b5171-c60d-5bb7-bbe8-3cb4dfdea2a5",
+      "name": "Count rows",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT count(*) AS orders_in_db FROM orders",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get all orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all orders": {
+      "main": [
+        [
+          {
+            "node": "One item per order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per order": {
+      "main": [
+        [
+          {
+            "node": "Match table columns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match table columns": {
+      "main": [
+        [
+          {
+            "node": "Upsert into orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert into orders": {
+      "main": [
+        [
+          {
+            "node": "Count rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "a16a8a97c1d450"
+}

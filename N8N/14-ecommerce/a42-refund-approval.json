@@ -1,0 +1,259 @@
+{
+  "name": "A42 Refund Approval",
+  "nodes": [
+    {
+      "id": "cdd26ee5-114c-5fb0-8f0e-767d6a31f73a",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "refund",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "48fa12b2-8670-5418-9000-906edfce28f2"
+    },
+    {
+      "id": "c1d66a84-64f1-53ed-a093-002fad66606e",
+      "name": "Small refund?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "416781c4-4092-45c5-97a3-77038dcc91b4",
+              "leftValue": "={{ $json.body.amount }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              },
+              "rightValue": 500
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f7be6be9-a7cf-57c6-a97f-7c93d6ebdf37",
+      "name": "Auto-approve",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/finance",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Auto-approved refund of ₹\" + $json.body.amount + \" for order \" + $json.body.order } }}"
+      }
+    },
+    {
+      "id": "d7f42deb-8a04-586b-ad72-9a514f6034f1",
+      "name": "Ask the manager",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        280,
+        370
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "manager@parottasalna.example",
+        "subject": "=Approve refund of ₹{{ $json.body.amount }}?",
+        "emailFormat": "html",
+        "options": {},
+        "html": "=<p>Order {{ $json.body.order }}: ₹{{ $json.body.amount }}.<br>Reason: {{ $json.body.reason }}</p><p><a href=\"{{ $execution.resumeUrl }}&decision=approve\">Approve</a> | <a href=\"{{ $execution.resumeUrl }}&decision=reject\">Reject</a></p>"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "b2cf3138-235e-582a-a7e0-b4c3ee0eb8e4",
+      "name": "Wait for the decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "GET",
+        "options": {}
+      },
+      "webhookId": "6d6d2826-683a-525e-b2c4-2ff018b7c2bb"
+    },
+    {
+      "id": "851bac0c-2236-5215-9da4-306edd0420d7",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2e8a704f-723a-4f51-b806-f1761ca0cd49",
+              "leftValue": "={{ $json.query.decision }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "approve"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cd5a74eb-6475-5202-847f-71ffe169308c",
+      "name": "Refund issued",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/finance",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Manager approved refund for order \" + $(\"Webhook\").item.json.body.order } }}"
+      }
+    },
+    {
+      "id": "5a3f5eb2-1e34-57de-8f4f-c750c3fd9426",
+      "name": "Refund refused",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/finance",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Manager rejected refund for order \" + $(\"Webhook\").item.json.body.order } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Small refund?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Small refund?": {
+      "main": [
+        [
+          {
+            "node": "Auto-approve",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask the manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the manager": {
+      "main": [
+        [
+          {
+            "node": "Wait for the decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the decision": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Refund issued",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refund refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "7b33119fb32b5d"
+}

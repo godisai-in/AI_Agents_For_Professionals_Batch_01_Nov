@@ -1,0 +1,309 @@
+{
+  "name": "A38 Lead Scoring",
+  "nodes": [
+    {
+      "id": "e83f40b6-2a2f-514f-929f-31340d6dbc2d",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "score-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "1b2da127-8989-55aa-8758-5a1e448a99eb"
+    },
+    {
+      "id": "b572205d-1383-523d-a489-a4504d6d71ee",
+      "name": "Score the lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const b = $json.body;\nlet score = 0;\nconst reasons = [];\nif (/@(gmail|yahoo|outlook)\\./i.test(b.email)) { score -= 10; reasons.push('personal email -10'); }\nelse { score += 20; reasons.push('company email +20'); }\nif (/(cto|ceo|founder|head|director)/i.test(b.title || '')) { score += 30; reasons.push('decision maker +30'); }\nif ((b.employees || 0) >= 50) { score += 20; reasons.push('50+ employees +20'); }\nif ((b.budget || 0) >= 100000) { score += 30; reasons.push('budget 1L+ +30'); }\nconst grade = score >= 60 ? 'hot' : score >= 30 ? 'warm' : 'cold';\nreturn [{ json: { name: b.name, email: b.email, company: b.company || '', score, grade, reasons } }];"
+      }
+    },
+    {
+      "id": "bea73a6d-bbd1-5921-bb9d-5606b4938b98",
+      "name": "Save the lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "company": "={{ $json.company }}",
+            "score": "={{ $json.score }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "9795908d-4635-5a1c-9bc4-9f0cda249cf2",
+      "name": "Which grade?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "abe4e9a1-817c-4169-8870-9193c661a73a",
+                    "leftValue": "={{ $('Score the lead').item.json.grade }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "hot"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cd99b787-df28-4632-8d14-499b2b60e94e",
+                    "leftValue": "={{ $('Score the lead').item.json.grade }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "warm"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "warm"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "cold"
+        }
+      }
+    },
+    {
+      "id": "b2758ae3-29fd-59a2-b863-2b29577d8eaa",
+      "name": "Ping sales now",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/sales",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"HOT lead \" + $(\"Score the lead\").item.json.name + \" (\" + $(\"Score the lead\").item.json.score + \")\" } }}"
+      }
+    },
+    {
+      "id": "b049264c-bf71-5351-a81b-a0825a76aadb",
+      "name": "Add to nurture list",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/nurture",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"warm: \" + $(\"Score the lead\").item.json.email } }}"
+      }
+    },
+    {
+      "id": "66c58818-4a43-50ca-bec7-1c35eb225a95",
+      "name": "Do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        760,
+        540
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ea07a2ce-5ebc-57e0-a043-78ee70b7f933",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $(\"Score the lead\").item.json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Score the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score the lead": {
+      "main": [
+        [
+          {
+            "node": "Save the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the lead": {
+      "main": [
+        [
+          {
+            "node": "Which grade?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which grade?": {
+      "main": [
+        [
+          {
+            "node": "Ping sales now",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add to nurture list",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping sales now": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to nurture list": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Do nothing": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "9d0400cf315d55"
+}

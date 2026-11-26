@@ -1,0 +1,274 @@
+{
+  "name": "A46 GitHub Pull Request Notifier",
+  "nodes": [
+    {
+      "id": "fd90cbb6-6578-51fa-b15c-2f8f501b1dfc",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "github",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "70bfba48-2d12-5164-bb22-fb19492de7f9"
+    },
+    {
+      "id": "1f582005-4c22-5539-9008-7e6e704857e3",
+      "name": "Right secret?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eca2ba43-565a-4050-a407-6fb0dcce4e9e",
+              "leftValue": "={{ $json.headers['x-webhook-token'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "course-secret"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "48330e83-e2df-599c-a778-c0681233774a",
+      "name": "What happened?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "93a8bf06-acf0-4d88-9077-3f795ce65ffa",
+                    "leftValue": "={{ $('Webhook').item.json.body.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "opened"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "opened"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "96c04d22-1805-4330-a5a4-39f2e9f823f8",
+                    "leftValue": "={{ $('Webhook').item.json.body.pull_request.merged === true }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "merged"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "ignore"
+        }
+      }
+    },
+    {
+      "id": "27c354a1-e311-58e5-994d-757c3e2f3f35",
+      "name": "PR opened",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/engineering",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"\" + $(\"Webhook\").item.json.body.pull_request.user + \" opened #\" + $(\"Webhook\").item.json.body.number + \": \" + $(\"Webhook\").item.json.body.pull_request.title } }}"
+      }
+    },
+    {
+      "id": "502fe1fb-d588-50ad-a003-f61a51522480",
+      "name": "PR merged",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/engineering",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"#\" + $(\"Webhook\").item.json.body.number + \" merged: \" + $(\"Webhook\").item.json.body.pull_request.title } }}"
+      }
+    },
+    {
+      "id": "de907324-1a2c-58f1-9df2-09549f0b321f",
+      "name": "OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "9714ee4e-9c82-5fda-9a33-05626f411ee4",
+      "name": "401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        280,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": false } }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Right secret?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Right secret?": {
+      "main": [
+        [
+          {
+            "node": "What happened?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What happened?": {
+      "main": [
+        [
+          {
+            "node": "PR opened",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PR merged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR opened": {
+      "main": [
+        [
+          {
+            "node": "OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR merged": {
+      "main": [
+        [
+          {
+            "node": "OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "0d1b7463c81556"
+}

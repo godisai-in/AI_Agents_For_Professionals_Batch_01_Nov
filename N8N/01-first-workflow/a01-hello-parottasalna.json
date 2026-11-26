@@ -1,0 +1,92 @@
+{
+  "name": "A01 Hello Parottasalna",
+  "nodes": [
+    {
+      "id": "f050ec34-2f7d-5327-999b-b0d3b2511226",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5484421e-ac2b-5359-a60d-cd5229af6021",
+      "name": "Who",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c42294ab-5ff3-4885-8977-dd34fcadcea4",
+              "name": "name",
+              "value": "Parottasalna",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5131eee9-8da6-515a-84b8-769e87462a62",
+      "name": "Greeting",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1ebfa00-5d07-46d4-b9d8-04eb1f9f923c",
+              "name": "message",
+              "value": "=Hello, {{ $json.name }}! n8n is running.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Who",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Who": {
+      "main": [
+        [
+          {
+            "node": "Greeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "979a75b5662552"
+}

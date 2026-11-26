@@ -1,0 +1,148 @@
+{
+  "name": "A30 Nightly Revenue Report",
+  "nodes": [
+    {
+      "id": "25f4621b-1cf9-5fc7-9280-c8e9354d5969",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 23 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fab37877-06b7-5ee4-a398-c07c1c8da5b9",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4aad7d55-eb92-5b11-8431-ea452f705746",
+      "name": "Revenue by city",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT city, count(*) AS orders, sum(amount)::float AS revenue FROM orders WHERE status <> 'refund_requested' GROUP BY city ORDER BY revenue DESC",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "266b0543-4c41-5559-9818-1d8f204b4e6b",
+      "name": "Format report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst total = rows.reduce((s, r) => s + r.revenue, 0);\nconst table = rows.map(r => `<tr><td>${r.city}</td><td>${r.orders}</td><td>₹${r.revenue}</td></tr>`).join('');\nreturn [{ json: { total, html: `<h3>Revenue by city</h3><table border=\"1\" cellpadding=\"6\"><tr><th>City</th><th>Orders</th><th>Revenue</th></tr>${table}</table><p><b>Total ₹${total}</b></p>` } }];"
+      }
+    },
+    {
+      "id": "f870dffb-8f57-56db-b675-1b1ebff04b15",
+      "name": "Email the report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "founder@parottasalna.example",
+        "subject": "=Nightly revenue: ₹{{ $json.total }}",
+        "emailFormat": "html",
+        "options": {},
+        "html": "={{ $json.html }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Revenue by city",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Revenue by city",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revenue by city": {
+      "main": [
+        [
+          {
+            "node": "Format report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format report": {
+      "main": [
+        [
+          {
+            "node": "Email the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "8ff316a81e9a51"
+}

@@ -1,0 +1,193 @@
+{
+  "name": "A52 Job Posting Watcher",
+  "nodes": [
+    {
+      "id": "36232da6-b4ab-5b69-b823-18894658d7e2",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "jobs",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "ead8374d-8168-5224-92c4-4c9d5fefee28"
+    },
+    {
+      "id": "82a262da-8da5-5e79-a090-b77d44311bd2",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "53e0a35e-411d-572c-8a2d-52b6b6189a82",
+      "name": "Get job postings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/jobs",
+        "options": {}
+      }
+    },
+    {
+      "id": "44c5b387-066f-5063-8025-1ed525019cf9",
+      "name": "Remote, 12 LPA or more, right skills",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "71b3a396-5884-45c4-9ec5-7330bccf17d9",
+              "leftValue": "={{ $json.remote }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "0804eb3e-6e79-4c4b-9f45-143a59c6c27d",
+              "leftValue": "={{ $json.salary_lpa }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 12
+            },
+            {
+              "id": "311bed57-0555-481c-a433-8bc5a081afff",
+              "leftValue": "={{ /automation|devops|n8n/i.test($json.title) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a769a45b-a0cd-5a2b-8056-b8bf560036d2",
+      "name": "Only unseen jobs",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "72ab5c2a-2163-5ef2-98ce-980411ba8310",
+      "name": "Send me the job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/jobs",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.title + \" at \" + $json.company + \" — ₹\" + $json.salary_lpa + \" LPA\" } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get job postings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get job postings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get job postings": {
+      "main": [
+        [
+          {
+            "node": "Remote, 12 LPA or more, right skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remote, 12 LPA or more, right skills": {
+      "main": [
+        [
+          {
+            "node": "Only unseen jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only unseen jobs": {
+      "main": [
+        [
+          {
+            "node": "Send me the job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "754ef21558995b"
+}

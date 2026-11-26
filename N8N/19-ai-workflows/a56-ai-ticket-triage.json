@@ -1,0 +1,338 @@
+{
+  "name": "A56 AI Ticket Triage",
+  "nodes": [
+    {
+      "id": "cce84c09-717d-57c3-a876-b204bb7c3536",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5256249c-8837-5db2-8eca-f89c1153e3d0",
+      "name": "Get tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/tickets",
+        "options": {}
+      }
+    },
+    {
+      "id": "aa03e2bd-e5e1-575e-98fb-9084ea62e5a9",
+      "name": "Classify the ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You classify a support ticket. Answer with one word: billing, outage, feature_request, question or other.\" }, { \"role\": \"user\", \"content\": $json.subject + \". \" + $json.body } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "d9b944e7-72f6-5741-a495-b36f51cf03bb",
+      "name": "Attach the category",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "27e8a5b5-434a-4418-bb4a-46ef9ea7213b",
+              "name": "ticket",
+              "value": "={{ $('Get tickets').item.json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "0f70f2f2-dcf5-452e-b8f9-795c78f2b678",
+              "name": "from",
+              "value": "={{ $('Get tickets').item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "1955ad57-7c43-45af-8b7c-d7af22c07971",
+              "name": "subject",
+              "value": "={{ $('Get tickets').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "02b985d3-b69e-4559-9559-43e0063bf0be",
+              "name": "category",
+              "value": "={{ $json.choices[0].message.content.trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "554b52d7-4c5c-5146-9442-16a221f031c4",
+      "name": "Route by category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dc48d39e-95fb-4f8b-8f81-c43c2d86b78d",
+                    "leftValue": "={{ $json.category }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "outage"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "outage"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "521dc645-b258-4fe3-964a-bf777300b9cc",
+                    "leftValue": "={{ $json.category }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "billing"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "billing"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "everything else"
+        }
+      }
+    },
+    {
+      "id": "27fc4c3e-465f-5bf2-8dcb-d18d17eff999",
+      "name": "Page on-call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/oncall",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"OUTAGE ticket #\" + $json.ticket + \": \" + $json.subject } }}"
+      }
+    },
+    {
+      "id": "f4bc548f-9516-53f6-abe9-5652b29da1fe",
+      "name": "Draft a reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You draft a short, polite reply to a customer.\" }, { \"role\": \"user\", \"content\": \"name: \" + $json.from.split(\"@\")[0] + \". Subject: \" + $json.subject } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "8869f495-3a06-5b5a-a949-68a6112b69a7",
+      "name": "Draft a reply (other)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You draft a short, polite reply to a customer.\" }, { \"role\": \"user\", \"content\": \"name: \" + $json.from.split(\"@\")[0] + \". Subject: \" + $json.subject } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "a4fb7a0d-796f-52a4-8dcf-7c06f8874481",
+      "name": "Save draft for review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/draft-replies",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"to\": $(\"Route by category\").item.json.from, \"draft\": $json.choices[0].message.content, \"status\": \"needs human approval\" } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get tickets": {
+      "main": [
+        [
+          {
+            "node": "Classify the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify the ticket": {
+      "main": [
+        [
+          {
+            "node": "Attach the category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach the category": {
+      "main": [
+        [
+          {
+            "node": "Route by category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by category": {
+      "main": [
+        [
+          {
+            "node": "Page on-call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft a reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft a reply (other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft a reply": {
+      "main": [
+        [
+          {
+            "node": "Save draft for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft a reply (other)": {
+      "main": [
+        [
+          {
+            "node": "Save draft for review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "56261496bd4951"
+}

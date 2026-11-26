@@ -1,0 +1,111 @@
+{
+  "name": "A10 Dedupe Leads",
+  "nodes": [
+    {
+      "id": "732f168a-e977-51b4-bbf2-003fad2b7aa8",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ba0dfe7b-2522-5ee9-a04b-938632bb2b38",
+      "name": "Raw leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [\n  ['Asha Raman', ' Asha@Example.com ', 'Acme'],\n  ['Ravi Kumar', 'ravi@example.com', 'Beta'],\n  ['asha raman', 'asha@example.com', 'Acme'],\n  ['Meena Iyer', 'MEENA@example.com', 'Cargo'],\n  ['Ravi K', 'RAVI@EXAMPLE.COM', 'Beta'],\n  ['Divya S', 'divya@example.com', 'Delta'],\n].map(([name, email, company]) => ({ json: { name, email, company } }));"
+      }
+    },
+    {
+      "id": "89439a66-3e6a-5259-9da9-00789d1752e2",
+      "name": "Normalise email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a455a8cf-22d7-498a-ad9f-cb5cfe0b42b3",
+              "name": "email",
+              "value": "={{ $json.email.trim().toLowerCase() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "6a872562-a803-5046-911e-684f7c823da5",
+      "name": "Remove duplicates",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "email",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Raw leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Raw leads": {
+      "main": [
+        [
+          {
+            "node": "Normalise email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise email": {
+      "main": [
+        [
+          {
+            "node": "Remove duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "8f5f5159e56058"
+}

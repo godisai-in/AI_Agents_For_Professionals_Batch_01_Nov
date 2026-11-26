@@ -1,0 +1,187 @@
+{
+  "name": "A39 Abandoned Cart Recovery",
+  "nodes": [
+    {
+      "id": "c7b97f1d-3e6b-5a1e-9510-4fd426e18cd3",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cart",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "375418c5-b075-574d-b7b3-a5252c729020"
+    },
+    {
+      "id": "67518896-5027-5704-a011-a4599dbb17e0",
+      "name": "Wait (seconds in the lab, hours in real life)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "webhookId": "7b2b6f37-3d04-5687-bef0-5b0dcc110b83"
+    },
+    {
+      "id": "593a3273-68ab-5b23-a750-babace4ad71e",
+      "name": "Did they buy?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/store/purchases",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0e0b156e-7649-5aae-9153-f3565dd4e7d1",
+      "name": "Check the purchases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const email = $('Webhook').first().json.body.email;\nconst bought = $input.all().some(i => i.json.email === email);\nreturn [{ json: { email, name: $('Webhook').first().json.body.name, items: $('Webhook').first().json.body.items, bought } }];"
+      }
+    },
+    {
+      "id": "14914972-61f9-5322-b1aa-f63582324db3",
+      "name": "Still no purchase?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc7c679b-84bb-4f0e-ab9b-6b6aab0f56b1",
+              "leftValue": "={{ $json.bought }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3e402ce2-4502-5ac1-a82c-f7262ceae6ce",
+      "name": "Send the nudge",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "You left something in your cart",
+        "emailFormat": "html",
+        "options": {},
+        "html": "=<p>Hi {{ $json.name }}, you left <b>{{ $json.items.join(', ') }}</b> in your cart.</p><p>Use code <b>COMEBACK10</b> for 10% off today.</p>"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Wait (seconds in the lab, hours in real life)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait (seconds in the lab, hours in real life)": {
+      "main": [
+        [
+          {
+            "node": "Did they buy?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did they buy?": {
+      "main": [
+        [
+          {
+            "node": "Check the purchases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the purchases": {
+      "main": [
+        [
+          {
+            "node": "Still no purchase?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still no purchase?": {
+      "main": [
+        [
+          {
+            "node": "Send the nudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "d40665eaeb6c5d"
+}

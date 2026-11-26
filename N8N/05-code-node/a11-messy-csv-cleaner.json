@@ -1,0 +1,110 @@
+{
+  "name": "A11 Messy CSV Cleaner",
+  "nodes": [
+    {
+      "id": "6b827961-07c4-5bec-95de-b4e16ae9fe12",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1858df37-1eca-5761-9114-b6e6900302a3",
+      "name": "Download contacts.csv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/files/contacts.csv",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "8779185e-05a2-5963-be74-00009c2af172",
+      "name": "Read CSV",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "operation": "csv",
+        "options": {
+          "skipEmptyLines": true,
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "id": "eed358c6-22e5-5e75-88f9-3c7693bdb347",
+      "name": "Clean rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const title = s => s.trim().toLowerCase().replace(/\\b\\w/g, c => c.toUpperCase());\nconst seen = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  const digits = String(r.phone).replace(/\\D/g, '');\n  const phone = '+91' + digits.slice(-10);\n  const email = String(r.email).trim().toLowerCase();\n  const valid = /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email);\n  if (seen.has(email)) continue;          // drop the repeated Asha\n  seen.add(email);\n  out.push({ json: { name: title(r.name), email, email_valid: valid, phone, city: title(r.city) } });\n}\nreturn out;"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Download contacts.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download contacts.csv": {
+      "main": [
+        [
+          {
+            "node": "Read CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CSV": {
+      "main": [
+        [
+          {
+            "node": "Clean rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "b6a4b94d8efc54"
+}

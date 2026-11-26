@@ -1,0 +1,169 @@
+{
+  "name": "A22 Currency Converter API",
+  "nodes": [
+    {
+      "id": "a0190084-fa0d-50fd-9472-8c4bd5256042",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "convert",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "8545a853-12f8-52cd-92f4-7e782745f75e"
+    },
+    {
+      "id": "5b21e9d3-326b-5dab-921a-f906001b7493",
+      "name": "Get today's rates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/rates",
+        "options": {}
+      }
+    },
+    {
+      "id": "475e232c-60da-560a-9daa-d81238dbb044",
+      "name": "Convert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15d7bdbd-0e8f-4ff0-b6cf-130ec6eede06",
+              "name": "amount_inr",
+              "value": "={{ Number($('Webhook').item.json.query.amount) }}",
+              "type": "number"
+            },
+            {
+              "id": "d6496017-26c8-4c48-93aa-ef422d84bc56",
+              "name": "currency",
+              "value": "={{ ($('Webhook').item.json.query.to || 'USD').toUpperCase() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e75b6696-d51f-5975-bda9-1eeaa8cf9fb0",
+      "name": "Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "de264ef1-9210-4852-9d3e-7ac8aecfff9b",
+              "name": "rate",
+              "value": "={{ $('Get today\\'s rates').item.json.rates[$json.currency] }}",
+              "type": "number"
+            },
+            {
+              "id": "629acf6e-f6aa-4206-993d-e562dee87c8c",
+              "name": "converted",
+              "value": "={{ Math.round($json.amount_inr * $('Get today\\'s rates').item.json.rates[$json.currency] * 100) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "c9769645-98b0-42d2-a0d0-ab0b9108e320",
+              "name": "as_of",
+              "value": "={{ $('Get today\\'s rates').item.json.date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "31de99b1-4423-51d8-aa19-3053d2cc7aba",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get today's rates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get today's rates": {
+      "main": [
+        [
+          {
+            "node": "Convert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "dacca25cabb359"
+}

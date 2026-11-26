@@ -1,0 +1,126 @@
+{
+  "name": "A58 Basic LLM Chain Node",
+  "nodes": [
+    {
+      "id": "5eb76c68-3d6d-53d5-8776-b06c7a4c0063",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f7d152f2-8a0d-5b33-b0b9-660619b92b04",
+      "name": "The customer message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c8decf0d-4df6-4469-a4dd-3dfda3707b6e",
+              "name": "chatInput",
+              "value": "My hoodie arrived with a torn sleeve. What can you do?",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "79f2dd3b-a8d5-5238-9b53-dfdb1022977c",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "hasOutputParser": false,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You draft a short, polite reply to a customer. name: Asha"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "897b33d9-b3ad-55b4-b975-d715053f1ded",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "mock-llm"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "lab-openai",
+          "name": "Mock OpenAI (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "The customer message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "The customer message": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "2787b09d4a1a51"
+}

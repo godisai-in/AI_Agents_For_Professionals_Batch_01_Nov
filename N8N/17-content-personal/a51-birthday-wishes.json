@@ -1,0 +1,189 @@
+{
+  "name": "A51 Birthday Wishes",
+  "nodes": [
+    {
+      "id": "2dd410c0-412f-5c46-9807-e606b5ff20ea",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "541827de-2e3f-57ba-8709-d86c0a914a2b",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "236154b1-591e-5098-9061-54ce7c492e3c",
+      "name": "Get employees",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/employees",
+        "options": {}
+      }
+    },
+    {
+      "id": "54fe0664-d20a-55bb-bc93-6d2a23c763ce",
+      "name": "Birthday today",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "09701f89-2eee-495a-8259-2e60645b8d05",
+              "leftValue": "={{ $json.birthday }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $now.toFormat('MM-dd') }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "328da49a-67b1-5e98-ba51-a7efbe515dce",
+      "name": "Send the wish",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Happy birthday, {{ $json.name.split(' ')[0] }}! ",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=Dear {{ $json.name.split(' ')[0] }},\n\nWishing you a wonderful year ahead from everyone at Parottasalna!"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "4b45becb-74bc-5aa5-8ead-39207b99b04b",
+      "name": "Tell the team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/team",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"It is \" + $(\"Birthday today\").item.json.name + \"'s birthday today!\" } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get employees": {
+      "main": [
+        [
+          {
+            "node": "Birthday today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Birthday today": {
+      "main": [
+        [
+          {
+            "node": "Send the wish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the wish": {
+      "main": [
+        [
+          {
+            "node": "Tell the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "8d2e6f8b935d5a"
+}

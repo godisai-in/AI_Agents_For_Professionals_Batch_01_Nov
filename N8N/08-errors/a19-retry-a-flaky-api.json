@@ -1,0 +1,113 @@
+{
+  "name": "A19 Retry A Flaky API",
+  "nodes": [
+    {
+      "id": "e380466b-e123-52ca-87d0-2c52bdf86047",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3c35cdca-8677-5a04-9af2-ebeca68b96bb",
+      "name": "Reset the demo counter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "http://mock:8000/flaky/demo",
+        "options": {}
+      }
+    },
+    {
+      "id": "192cafa2-26ab-5ecd-a4a3-4fbe85c1f650",
+      "name": "Call the flaky API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/flaky/demo",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "0a896d94-0be9-5171-96fd-ef88026ef9f1",
+      "name": "Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0c0cbbdb-2d80-4937-8902-4e3483e852fa",
+              "name": "worked",
+              "value": "=Yes, on attempt {{ $json.attempt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Reset the demo counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reset the demo counter": {
+      "main": [
+        [
+          {
+            "node": "Call the flaky API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call the flaky API": {
+      "main": [
+        [
+          {
+            "node": "Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "bfd425faa5c35b"
+}

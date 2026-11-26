@@ -1,0 +1,223 @@
+{
+  "name": "A41 Auto Reorder Stock",
+  "nodes": [
+    {
+      "id": "f10b53af-3238-5b47-aafa-69b4f1c4d917",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b6488ffb-8935-5d96-a031-a5fadaf43429",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5a0aeeb9-2d32-5ac1-8336-023eec3dbd90",
+      "name": "Find low stock",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT sku, name, stock, reorder_level FROM products WHERE stock <= reorder_level",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "335d7d56-565f-56ce-87a0-cdb1a552a766",
+      "name": "Work out the quantity",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9a8588e6-feb0-4eea-89bc-98da7dc32c0d",
+              "name": "sku",
+              "value": "={{ $json.sku }}",
+              "type": "string"
+            },
+            {
+              "id": "4eb75c78-cd3b-4d8a-ab63-5580009d0f01",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "e46309c2-620d-477d-92ab-ded7b033e0c9",
+              "name": "order_qty",
+              "value": "={{ $json.reorder_level * 3 - $json.stock }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c81c2c07-676b-5222-99bd-89917e94b79d",
+      "name": "Create purchase order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/purchase-orders",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "4dadae59-70f9-56fb-9e49-d497ba6ae6a4",
+      "name": "Collect",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "orders",
+        "options": {}
+      }
+    },
+    {
+      "id": "3b5a71e2-88c1-528b-8dac-df319487b888",
+      "name": "Email the supplier",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "supplier@merchandise.example",
+        "subject": "=Purchase order: {{ $json.orders.length }} items",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=Please supply:\n{{ $json.orders.map(o => '- ' + o.name + ' (' + o.sku + ') x ' + o.order_qty).join('\\n') }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find low stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Find low stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find low stock": {
+      "main": [
+        [
+          {
+            "node": "Work out the quantity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work out the quantity": {
+      "main": [
+        [
+          {
+            "node": "Create purchase order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create purchase order": {
+      "main": [
+        [
+          {
+            "node": "Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect": {
+      "main": [
+        [
+          {
+            "node": "Email the supplier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "89c2ad2974db5a"
+}

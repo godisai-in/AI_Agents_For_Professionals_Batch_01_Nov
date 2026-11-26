@@ -1,0 +1,114 @@
+{
+  "name": "A03 Name Formatter",
+  "nodes": [
+    {
+      "id": "a0fcf8ab-315c-5188-882b-476c628c72ba",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "85f9b301-eece-506b-a2ec-81a7911182db",
+      "name": "Sample people",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [\n  { json: { name: '  asHA raMAN ', joined: '2026-03-07', salary: '45000' } },\n  { json: { name: 'ravi KUMAR',    joined: '2025-11-30', salary: '52000' } },\n  { json: { name: 'MEENA  iyer',   joined: '2024-01-15', salary: '78000' } },\n];"
+      }
+    },
+    {
+      "id": "4c1ac188-dc35-5d15-9ae9-462b381f6b2e",
+      "name": "Clean",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a9f69e1b-23a1-42c7-9e7f-ecba21d98147",
+              "name": "name",
+              "value": "={{ $json.name.trim().replace(/\\s+/g, ' ').toLowerCase().replace(/\\b\\w/g, c => c.toUpperCase()) }}",
+              "type": "string"
+            },
+            {
+              "id": "dc90a5c6-2e2e-49a2-adfd-71adbb4abf8e",
+              "name": "initials",
+              "value": "={{ $json.name.trim().split(/\\s+/).map(p => p[0].toUpperCase()).join('') }}",
+              "type": "string"
+            },
+            {
+              "id": "754efded-8cf3-4ac7-9e04-05ead9e02f31",
+              "name": "joined",
+              "value": "={{ DateTime.fromISO($json.joined).toFormat('dd LLL yyyy') }}",
+              "type": "string"
+            },
+            {
+              "id": "5282d4bc-6f71-426e-81da-82802c24fa45",
+              "name": "years_here",
+              "value": "={{ Math.floor($now.diff(DateTime.fromISO($json.joined), 'years').years) }}",
+              "type": "number"
+            },
+            {
+              "id": "220d95f1-1ed0-425a-9e85-ceb6b159ed69",
+              "name": "salary",
+              "value": "={{ Number($json.salary) }}",
+              "type": "number"
+            },
+            {
+              "id": "31f0ecc8-a95a-454d-83e5-c275670c2a9f",
+              "name": "monthly",
+              "value": "={{ Math.round(Number($json.salary) / 12) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Sample people",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample people": {
+      "main": [
+        [
+          {
+            "node": "Clean",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "48f0d29254105d"
+}

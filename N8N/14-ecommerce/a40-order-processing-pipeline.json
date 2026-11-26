@@ -1,0 +1,470 @@
+{
+  "name": "A40 Order Processing Pipeline",
+  "nodes": [
+    {
+      "id": "942631c6-f8bb-5747-a48d-bbc5e5cd5919",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "e4df960c-0b26-5c4c-9a63-fc06dacaacb5"
+    },
+    {
+      "id": "7e5d9cd8-ab71-57c1-a3e5-188173ac5c33",
+      "name": "Validate the order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const o = $json.body;\nconst errors = [];\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(o.email || '')) errors.push('email');\nif (!o.sku) errors.push('sku');\nif (!(o.qty > 0)) errors.push('qty');\nreturn [{ json: { ...o, errors } }];"
+      }
+    },
+    {
+      "id": "5b6d5670-cd96-5f18-be02-3cde72e77d25",
+      "name": "Order is valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f3475ad8-3129-47c6-b7ac-81c2ed44c748",
+              "leftValue": "={{ $json.errors.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "04a5176d-a7f6-5416-bba3-9ed3a0c39ee6",
+      "name": "400 Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"invalid\", \"fields\": $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "c1eab2a5-e93a-5134-bde1-1f79d4d2e534",
+      "name": "Look up the product",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        520,
+        370
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT sku, name, price::float AS price, stock FROM products WHERE sku = $1",
+        "options": {
+          "queryReplacement": "={{ $json.sku }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "42993d0b-15ff-50ff-adb4-31ef059b19b0",
+      "name": "Work out the total",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0551b6a-c8fa-4b3e-8f38-d5c8261a6f03",
+              "name": "sku",
+              "value": "={{ $('Validate the order').item.json.sku }}",
+              "type": "string"
+            },
+            {
+              "id": "7ca217a7-6737-4a41-833e-a2afd62cff18",
+              "name": "email",
+              "value": "={{ $('Validate the order').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "d0dd330e-7ac4-4d7a-9c2a-0c8e32c25e55",
+              "name": "qty",
+              "value": "={{ $('Validate the order').item.json.qty }}",
+              "type": "number"
+            },
+            {
+              "id": "18c0dee0-6d3f-4aa0-861c-ecb8dc3f012b",
+              "name": "product",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "fcc6fde8-4164-46e2-8c29-296bbeaa2734",
+              "name": "stock",
+              "value": "={{ $json.stock }}",
+              "type": "number"
+            },
+            {
+              "id": "a49633fc-5c45-4a46-afe5-78b4fb28fdf0",
+              "name": "amount",
+              "value": "={{ $json.price * $('Validate the order').item.json.qty }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9f4ae0c9-86ac-57bf-9764-b15495e40a09",
+      "name": "In stock?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2bed6481-363f-4788-8d84-0de998011782",
+              "leftValue": "={{ $json.stock }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ $json.qty }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b998e8d-97bd-5c79-9ac8-1271339d3e32",
+      "name": "Charge the card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/payments",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"amount\": $json.amount, \"email\": $json.email } }}"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0bd143ba-deca-54b7-88c4-f8b6d975bcb2",
+      "name": "Reduce stock and save the order",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1480,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH s AS (UPDATE products SET stock = stock - $2 WHERE sku = $1 RETURNING sku)\nINSERT INTO orders (id, customer, sku, qty, amount, status, created_at)\nSELECT (SELECT coalesce(max(id), 2000) + 1 FROM orders WHERE id > 2000), $3, $1, $2, $4, 'paid', now() FROM s RETURNING id, amount::float",
+        "options": {
+          "queryReplacement": "={{ [$('Work out the total').item.json.sku, $('Work out the total').item.json.qty, $('Work out the total').item.json.email, $('Work out the total').item.json.amount] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "f2ba5dc8-3951-56f4-a6d9-200f3c96c5ff",
+      "name": "Confirm by email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1720,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $('Work out the total').item.json.email }}",
+        "subject": "=Order #{{ $json.id }} confirmed",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=Thank you! We received ₹{{ $json.amount }} for {{ $('Work out the total').item.json.qty }} × {{ $('Work out the total').item.json.product }}."
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "cb446c8e-ad07-5b7a-ad2e-59cfa620e32c",
+      "name": "Tell #orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/orders",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Order #\" + $(\"Reduce stock and save the order\").item.json.id + \" ₹\" + $(\"Reduce stock and save the order\").item.json.amount } }}"
+      }
+    },
+    {
+      "id": "1668e160-88a8-5315-8037-5815a4c5b094",
+      "name": "201 Confirmed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"confirmed\", \"order_id\": $(\"Reduce stock and save the order\").item.json.id } }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    },
+    {
+      "id": "6b924bf1-9690-57a3-a714-45176d3ad044",
+      "name": "402 Declined",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1480,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"payment_declined\", \"amount\": $(\"Work out the total\").item.json.amount } }}",
+        "options": {
+          "responseCode": 402
+        }
+      }
+    },
+    {
+      "id": "673861df-36ec-576a-91c4-a17587e1d216",
+      "name": "409 Out of stock",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1240,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"out_of_stock\", \"left\": $json.stock } }}",
+        "options": {
+          "responseCode": 409
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate the order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate the order": {
+      "main": [
+        [
+          {
+            "node": "Order is valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order is valid?": {
+      "main": [
+        [
+          {
+            "node": "Look up the product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "400 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look up the product": {
+      "main": [
+        [
+          {
+            "node": "Work out the total",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work out the total": {
+      "main": [
+        [
+          {
+            "node": "In stock?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "In stock?": {
+      "main": [
+        [
+          {
+            "node": "Charge the card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "409 Out of stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charge the card": {
+      "main": [
+        [
+          {
+            "node": "Reduce stock and save the order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "402 Declined",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reduce stock and save the order": {
+      "main": [
+        [
+          {
+            "node": "Confirm by email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm by email": {
+      "main": [
+        [
+          {
+            "node": "Tell #orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell #orders": {
+      "main": [
+        [
+          {
+            "node": "201 Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "9c69b45be50c58"
+}

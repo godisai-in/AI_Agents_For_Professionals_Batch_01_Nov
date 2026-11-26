@@ -1,0 +1,201 @@
+{
+  "name": "A43 Employee Onboarding",
+  "nodes": [
+    {
+      "id": "fb083ea2-b4d7-5371-ad12-d2fd7c6a019c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-hire",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "d4146aa3-2272-53bc-8239-4426d70610ba"
+    },
+    {
+      "id": "53ab5655-60cf-51d7-ab40-009d9ad1ead3",
+      "name": "Build the checklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const h = $json.body;\nconst common = ['Create email account', 'Add to Slack', 'Send laptop', 'Book HR induction'];\nconst byRole = { Engineer: ['Grant GitHub access', 'Set up dev environment'], Designer: ['Give design tool licence'], Manager: ['Add to leadership channel'] };\nreturn [...common, ...(byRole[h.role] || [])].map(task => ({ json: { employee: h.name, email: h.email, role: h.role, start: h.start_date, task } }));"
+      }
+    },
+    {
+      "id": "1a43eec1-d008-523f-a1ea-4270fa345592",
+      "name": "Create the task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/it-tasks",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "c328cb1a-997e-5765-ad66-6353a91a5a91",
+      "name": "Collect tasks",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "tasks",
+        "options": {}
+      }
+    },
+    {
+      "id": "14d74705-eb75-5f57-ba07-3d5e2fdd6360",
+      "name": "Welcome email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $('Webhook').item.json.body.email }}",
+        "subject": "=Welcome aboard, {{ $('Webhook').item.json.body.name }}!",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=Hi {{ $('Webhook').item.json.body.name }},\n\nYour first day is {{ $('Webhook').item.json.body.start_date }}. We have prepared {{ $json.tasks.length }} things for you before day one.\n\nSee you soon!"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "2d85974d-e855-5605-8542-62232102e946",
+      "name": "Tell HR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/hr",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Onboarding started for \" + $(\"Webhook\").item.json.body.name + \": \" + $(\"Collect tasks\").item.json.tasks.length + \" tasks created\" } }}"
+      }
+    },
+    {
+      "id": "eb012fc0-2dd2-5441-aa86-21e7027a042e",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"tasks\": $(\"Collect tasks\").item.json.tasks.length } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build the checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the checklist": {
+      "main": [
+        [
+          {
+            "node": "Create the task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the task": {
+      "main": [
+        [
+          {
+            "node": "Collect tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect tasks": {
+      "main": [
+        [
+          {
+            "node": "Welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Welcome email": {
+      "main": [
+        [
+          {
+            "node": "Tell HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell HR": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "34537db2cd0c59"
+}

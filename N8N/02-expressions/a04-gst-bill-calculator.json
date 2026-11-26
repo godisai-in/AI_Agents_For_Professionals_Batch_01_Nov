@@ -1,0 +1,137 @@
+{
+  "name": "A04 GST Bill Calculator",
+  "nodes": [
+    {
+      "id": "47fd666e-c152-51b7-af92-6c0936d36f05",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bill",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "3cff0466-6ab7-5139-9f54-401cc5ebfd9e"
+    },
+    {
+      "id": "f4732dc2-1e96-5e54-a9dc-687ca374296c",
+      "name": "Calculate",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ac56122-26a7-4780-9e96-6582829af3fd",
+              "name": "amount",
+              "value": "={{ Number($json.body.amount) }}",
+              "type": "number"
+            },
+            {
+              "id": "d2583e7e-31f9-42bd-b9e3-b1dedd20e257",
+              "name": "gst_rate",
+              "value": "={{ Number($json.body.gst_rate ?? 18) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0f3f614c-902c-5dfc-b200-efa22ec8a956",
+      "name": "Totals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "499b710b-0d31-4889-adcd-90db3da7e416",
+              "name": "gst",
+              "value": "={{ Math.round($json.amount * $json.gst_rate) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "14a26f91-de02-4615-8cb8-ebe52d47e0b3",
+              "name": "total",
+              "value": "={{ Math.round($json.amount * (100 + $json.gst_rate)) / 100 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "07f97215-3a3e-5b51-9d9e-ed34ac0ee0d0",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Calculate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate": {
+      "main": [
+        [
+          {
+            "node": "Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Totals": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "b16610cd7ad65b"
+}

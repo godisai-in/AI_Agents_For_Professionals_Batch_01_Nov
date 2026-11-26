@@ -1,0 +1,160 @@
+{
+  "name": "A08 New Order Risk Check",
+  "nodes": [
+    {
+      "id": "a6dfb977-312f-5f93-a780-2281a6f78089",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "2778e664-85c8-5530-a55c-8da60dd5ce63"
+    },
+    {
+      "id": "03973e4d-f86d-5f05-b0af-3e834dd9c289",
+      "name": "Risky?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6b02c734-4e48-4348-9007-a451d21f098d",
+              "leftValue": "={{ $json.body.amount }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 10000
+            },
+            {
+              "id": "2be62ea4-5f24-4fa6-ad7a-2717d11d45a7",
+              "leftValue": "={{ $json.body.country }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "IN"
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3ed75a8d-a02e-58b5-9c39-42dfa4e4ce12",
+      "name": "Hold for review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/review-queue",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"order\": $json.body } }}"
+      }
+    },
+    {
+      "id": "ba793f2b-4be8-5b4f-9677-8350dbf1f734",
+      "name": "Held",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"held\", \"reason\": \"needs a human look\" } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "b549214e-8415-56ea-9d6d-cb079d7a1b00",
+      "name": "Approved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        280,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"approved\" } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Risky?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risky?": {
+      "main": [
+        [
+          {
+            "node": "Hold for review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hold for review": {
+      "main": [
+        [
+          {
+            "node": "Held",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "ed7ce8a882d056"
+}

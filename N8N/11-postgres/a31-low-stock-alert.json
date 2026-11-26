@@ -1,0 +1,142 @@
+{
+  "name": "A31 Low Stock Alert",
+  "nodes": [
+    {
+      "id": "303c7d11-d88e-5e4d-ae34-b2e45517f934",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "47053f43-25d4-5faa-88e3-fe68098c3465",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dcd96b17-dc4a-57f6-99a0-9152fa030b50",
+      "name": "Products at or below reorder level",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT sku, name, stock, reorder_level FROM products WHERE stock <= reorder_level ORDER BY stock",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "f1ed9cda-f88b-59df-9950-fdb228e48f5f",
+      "name": "Collect rows",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "d933524e-e916-50db-afc1-53840230d535",
+      "name": "Alert purchasing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/purchasing",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Reorder now: \" + $json.items.map(i => i.name + \" (\" + i.stock + \" left)\").join(\", \") } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Products at or below reorder level",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Products at or below reorder level",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Products at or below reorder level": {
+      "main": [
+        [
+          {
+            "node": "Collect rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect rows": {
+      "main": [
+        [
+          {
+            "node": "Alert purchasing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "f5e70718225e52"
+}

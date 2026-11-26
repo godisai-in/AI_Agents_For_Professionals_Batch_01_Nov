@@ -1,0 +1,53 @@
+{
+  "name": "A20 Error Alert",
+  "nodes": [
+    {
+      "id": "793c2f09-2156-56ce-b7f9-d2811255e347",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "622a31f3-e6be-5c34-b6d3-9098a374c88d",
+      "name": "Alert the team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/alerts",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"FAILED: \" + $json.workflow.name + \" at node \" + $json.execution.lastNodeExecuted + \" - \" + $json.execution.error.message, \"execution\": $json.execution.id } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Alert the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "f4b8e2583b3d53"
+}

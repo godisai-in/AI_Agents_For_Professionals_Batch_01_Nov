@@ -1,0 +1,91 @@
+{
+  "name": "A61 Reusable Notifier",
+  "nodes": [
+    {
+      "id": "b8513f0f-a3e2-5213-8fff-537fe41a32f8",
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\"channel\": \"ops\", \"text\": \"hello\", \"severity\": \"info\"}"
+      }
+    },
+    {
+      "id": "d1852683-c6a6-5324-bc97-9f175c0fddb2",
+      "name": "Add the prefix",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a12f508-6e02-4c2b-a668-907c328a4901",
+              "name": "message",
+              "value": "={{ ({info: '', warning: '', critical: ''}[$json.severity] || '') + ' ' + $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "99b32ec7-efa0-525d-b705-3ab4ed68bf8e",
+      "name": "Post to the channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://mock:8000/sink/{{ $json.channel }}",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.message } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Add the prefix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add the prefix": {
+      "main": [
+        [
+          {
+            "node": "Post to the channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "38636c0bb7b551"
+}

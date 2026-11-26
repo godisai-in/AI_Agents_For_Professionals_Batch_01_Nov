@@ -1,0 +1,254 @@
+{
+  "name": "A27 Daily Digest Email",
+  "nodes": [
+    {
+      "id": "2978ac30-1f7e-56d7-aa53-6d5bd873015d",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "358f3dfa-ef76-527e-9f1c-1c0f903956a4",
+      "name": "Get all orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/orders",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.has_more }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "59f4493f-cfcc-53ca-9f58-84324e4e11f6",
+      "name": "One item per order",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "cde07126-5999-5fd0-94d7-1e494cef2bc7",
+      "name": "Totals",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "amount"
+            },
+            {
+              "aggregation": "count",
+              "field": "id"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6c9a9bdb-7ce1-5268-917d-94e1af4867e0",
+      "name": "Get products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/products",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e708f62b-2a16-50c9-b25a-6f28bd3106af",
+      "name": "Get tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/tickets",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c66e07bd-e891-59e4-9267-4f87caef6064",
+      "name": "Build the HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const totals = $('Totals').first().json;\nconst low = $('Get products').all().map(i => i.json).filter(p => p.stock <= p.reorder_level);\nconst tickets = $('Get tickets').all().map(i => i.json);\nconst urgent = tickets.filter(t => ['urgent', 'high'].includes(t.priority));\nconst li = a => a.map(x => `<li>${x}</li>`).join('');\nconst html = `<h2>Daily digest</h2>\n<p><b>${totals.count_id}</b> orders, revenue <b>₹${totals.sum_amount}</b>.</p>\n<h3>Low stock (${low.length})</h3><ul>${li(low.map(p => `${p.name}: ${p.stock} left (reorder at ${p.reorder_level})`))}</ul>\n<h3>Tickets needing attention (${urgent.length})</h3><ul>${li(urgent.map(t => `[${t.priority}] ${t.subject}`))}</ul>`;\nreturn [{ json: { html, subject: `Digest: ${totals.count_id} orders, ₹${totals.sum_amount}` } }];"
+      }
+    },
+    {
+      "id": "19d5d3f7-49cc-59af-b5f7-ee897468ae25",
+      "name": "Email the digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1480,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "founder@parottasalna.example",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "options": {},
+        "html": "={{ $json.html }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get all orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all orders": {
+      "main": [
+        [
+          {
+            "node": "One item per order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per order": {
+      "main": [
+        [
+          {
+            "node": "Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Totals": {
+      "main": [
+        [
+          {
+            "node": "Get products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get products": {
+      "main": [
+        [
+          {
+            "node": "Get tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get tickets": {
+      "main": [
+        [
+          {
+            "node": "Build the HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the HTML": {
+      "main": [
+        [
+          {
+            "node": "Email the digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "738bea7a468959"
+}

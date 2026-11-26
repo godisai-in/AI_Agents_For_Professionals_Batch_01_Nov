@@ -1,0 +1,259 @@
+{
+  "name": "A62 Back Up All Workflows",
+  "nodes": [
+    {
+      "id": "9b8bc354-7d55-5124-9370-fcb1dbeb4a27",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d7e988aa-043e-5a1d-a70d-31ee4bd7e5db",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bc17452e-ffea-5943-b5a3-4ee17dc94555",
+      "name": "List workflows from the n8n API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:5678/api/v1/workflows",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "PASTE-YOUR-API-KEY"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e837eee0-84ba-5986-90f6-77eed2542c45",
+      "name": "One item per workflow",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "2c191220-5f21-5db2-9888-be5659a0adea",
+      "name": "Keep what matters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e230cebb-9c1f-4194-869b-b3da3f99f748",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "44931d43-62aa-4b4d-8bf0-493402660f83",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "86e56e1b-cfc1-4211-86f8-454736d84069",
+              "name": "active",
+              "value": "={{ $json.active }}",
+              "type": "boolean"
+            },
+            {
+              "id": "f2793860-be6a-4c2e-aac2-52c017d9743b",
+              "name": "updatedAt",
+              "value": "={{ $json.updatedAt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b9fa0635-863e-5fe2-a362-da2ee2af817d",
+      "name": "Collect",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "workflows",
+        "options": {}
+      }
+    },
+    {
+      "id": "e258d9cb-e5a4-5594-a0d0-47fad86da591",
+      "name": "Make a JSON file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "sourceProperty": "workflows",
+        "options": {
+          "fileName": "=workflows-{{ $now.toFormat('yyyy-MM-dd') }}.json"
+        }
+      }
+    },
+    {
+      "id": "78d397a0-4332-5a19-b695-d0e520f6ae44",
+      "name": "Email the backup",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "backups@parottasalna.example",
+        "subject": "=n8n backup {{ $now.toFormat('yyyy-MM-dd') }}",
+        "emailFormat": "text",
+        "options": {
+          "attachments": "data"
+        },
+        "text": "Workflow list attached."
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "List workflows from the n8n API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "List workflows from the n8n API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List workflows from the n8n API": {
+      "main": [
+        [
+          {
+            "node": "One item per workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per workflow": {
+      "main": [
+        [
+          {
+            "node": "Keep what matters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep what matters": {
+      "main": [
+        [
+          {
+            "node": "Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect": {
+      "main": [
+        [
+          {
+            "node": "Make a JSON file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make a JSON file": {
+      "main": [
+        [
+          {
+            "node": "Email the backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "40645439ef675b"
+}

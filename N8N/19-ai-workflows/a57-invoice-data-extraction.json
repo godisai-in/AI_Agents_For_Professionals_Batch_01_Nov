@@ -1,0 +1,239 @@
+{
+  "name": "A57 Invoice Data Extraction",
+  "nodes": [
+    {
+      "id": "6ba76ef6-3d72-5380-a76a-8e61cbcbdeaf",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "extract-invoice",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "fd04ad33-2382-57cd-ade3-b923314e48ea"
+    },
+    {
+      "id": "692f7f90-31f2-58ae-bbaa-c56a53db82ed",
+      "name": "Extract fields as JSON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You extract JSON with invoice_number, total, date and vendor from the text.\" }, { \"role\": \"user\", \"content\": $json.body.text } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "17985817-4bc9-5916-bfff-6264b51f5bd5",
+      "name": "Parse and check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "let data;\ntry { data = JSON.parse($json.choices[0].message.content); }\ncatch (e) { data = {}; }\nconst missing = ['invoice_number', 'total', 'date', 'vendor'].filter(k => data[k] === null || data[k] === undefined || data[k] === '');\nreturn [{ json: { ...data, missing, complete: missing.length === 0 } }];"
+      }
+    },
+    {
+      "id": "3129ce9c-0e9f-5774-a57e-a3e7dd6d5e40",
+      "name": "All fields found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3820bd4b-8341-472e-9bfe-17bae62e8229",
+              "leftValue": "={{ $json.complete }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00d64495-074c-53bb-8e8f-5d850f621fb8",
+      "name": "Save to accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/accounts-payable",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "4af43722-303b-5802-8769-cceed30c4651",
+      "name": "Send to a human",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/needs-review",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "510140df-e3cf-5401-a63d-b96c588dcb0d",
+      "name": "Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"saved\", \"invoice\": $json } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "2a98e265-f728-5c7c-a416-7acaa6fcb093",
+      "name": "Needs review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1000,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"needs_review\", \"missing\": $json.missing } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract fields as JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract fields as JSON": {
+      "main": [
+        [
+          {
+            "node": "Parse and check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse and check": {
+      "main": [
+        [
+          {
+            "node": "All fields found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All fields found?": {
+      "main": [
+        [
+          {
+            "node": "Save to accounts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to a human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to accounts": {
+      "main": [
+        [
+          {
+            "node": "Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to a human": {
+      "main": [
+        [
+          {
+            "node": "Needs review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "4bc3aaf73c8d5f"
+}

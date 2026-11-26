@@ -1,0 +1,208 @@
+{
+  "name": "A07 Support Ticket Router",
+  "nodes": [
+    {
+      "id": "cb234eb6-6c98-53a5-817e-17b18fb28d10",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0d4aac00-09e2-5a7b-aae4-90f2b810107a",
+      "name": "Get tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/tickets",
+        "options": {}
+      }
+    },
+    {
+      "id": "738c049f-83bb-5ba9-9c6b-b2eae1bf39f8",
+      "name": "By priority",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4b493fc1-9cdc-4ac8-81e0-1447123fa141",
+                    "leftValue": "={{ $json.priority }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "urgent"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "urgent"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "29ba77f9-2cb0-46d1-8693-33147f73da06",
+                    "leftValue": "={{ $json.priority }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "high"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "high"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "everything else"
+        }
+      }
+    },
+    {
+      "id": "38eaff59-fd13-5f62-94ef-4cbe134d220e",
+      "name": "Page on-call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/oncall",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"URGENT #\" + $json.id + \": \" + $json.subject } }}"
+      }
+    },
+    {
+      "id": "79698412-a096-5da9-afde-2ae6cee3c531",
+      "name": "Support queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/support",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"High: #\" + $json.id + \" \" + $json.subject } }}"
+      }
+    },
+    {
+      "id": "bad5661e-853f-59f3-93b8-c11c5b31e43e",
+      "name": "Backlog",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/backlog",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.priority + \": #\" + $json.id + \" \" + $json.subject } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get tickets": {
+      "main": [
+        [
+          {
+            "node": "By priority",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "By priority": {
+      "main": [
+        [
+          {
+            "node": "Page on-call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Support queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Backlog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "f21bafa6d15e55"
+}

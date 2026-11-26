@@ -1,0 +1,142 @@
+{
+  "name": "A21 Resilient Service Check",
+  "nodes": [
+    {
+      "id": "6cffbe6c-9a13-5a33-8bed-36b60887087b",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bc0838f0-27a0-55cc-bfa4-b0633e7e13ea",
+      "name": "Services to check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return ['website','api','payments','search','docs'].map(s => ({ json: { service: s } }));"
+      }
+    },
+    {
+      "id": "521de5b8-af93-5b79-9c2b-af665e21d9e4",
+      "name": "Check the service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://mock:8000/status/{{ $json.service }}",
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "efd1e934-8e1a-5c4f-b213-ed22d894e203",
+      "name": "Healthy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4d51044b-5074-42d4-9ad5-cc5ce40b24ec",
+              "name": "service",
+              "value": "={{ $('Services to check').item.json.service }}",
+              "type": "string"
+            },
+            {
+              "id": "bab49b78-4ed4-47db-b3f3-ad1a1c4a5466",
+              "name": "state",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bd6d8169-15e9-55b3-b91b-310e2f2df955",
+      "name": "Save to dead letters",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/dead-letters",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"service\": $(\"Services to check\").item.json.service, \"error\": $json.error.message ?? $json.error } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Services to check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Services to check": {
+      "main": [
+        [
+          {
+            "node": "Check the service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the service": {
+      "main": [
+        [
+          {
+            "node": "Healthy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to dead letters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "4abe931aace955"
+}

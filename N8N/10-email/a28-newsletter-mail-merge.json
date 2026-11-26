@@ -1,0 +1,148 @@
+{
+  "name": "A28 Newsletter Mail Merge",
+  "nodes": [
+    {
+      "id": "e9e71ef4-a591-5bf3-a7fe-687f435f01be",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "51dd4933-8976-577b-a0fe-01f15b2e7026",
+      "name": "Get subscribers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/users",
+        "options": {}
+      }
+    },
+    {
+      "id": "d40c4f67-c658-5218-b031-1b342c4638d3",
+      "name": "Send 4 at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3880,
+        200
+      ],
+      "parameters": {
+        "batchSize": 4,
+        "options": {}
+      }
+    },
+    {
+      "id": "0147dce6-71c9-51fe-8023-26c470cc0af6",
+      "name": "Personalised email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3400,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.name }}, your October newsletter is here",
+        "emailFormat": "html",
+        "options": {},
+        "html": "=<p>Hi {{ $json.name }},</p><p>Here is what's new for the <b>{{ $json.plan }}</b> plan in {{ $json.city }}.</p><p><a href=\"https://parottasalna.example/unsubscribe?u={{ $json.id }}\">Unsubscribe</a></p>"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "4886b736-f994-557f-806d-a0e3866aedc6",
+      "name": "Pause between batches",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3640,
+        200
+      ],
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "9fb9553e-35b5-5dab-a287-649262f3217d"
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get subscribers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get subscribers": {
+      "main": [
+        [
+          {
+            "node": "Send 4 at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 4 at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Personalised email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personalised email": {
+      "main": [
+        [
+          {
+            "node": "Pause between batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause between batches": {
+      "main": [
+        [
+          {
+            "node": "Send 4 at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "895659b6f4b65f"
+}

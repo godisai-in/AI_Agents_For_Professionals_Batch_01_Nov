@@ -1,0 +1,201 @@
+{
+  "name": "A49 News Digest Without Repeats",
+  "nodes": [
+    {
+      "id": "e84ec02e-3ebe-5138-8beb-75f90f0e04d1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "news",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "63fb40d6-804f-564f-b6d5-318576e08252"
+    },
+    {
+      "id": "9798cb41-f61c-5253-a480-37098f2ca381",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6b6a235c-2235-5c99-9466-75499ffcb761",
+      "name": "Read RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "url": "http://mock:8000/rss.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "0b2bd085-8a20-540f-968e-205d662252c3",
+      "name": "About our topics",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "88346bae-b220-45d2-8dce-8d9c48781d1b",
+              "leftValue": "={{ /n8n|postgres|docker/i.test($json.title) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a111c854-b5d2-562e-9564-621a6222e230",
+      "name": "Only new articles",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.link }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "8bdb6e7a-f407-598c-b10d-307abce0811a",
+      "name": "Format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const lines = $input.all().map(i => `• ${i.json.title} — ${i.json.link}`);\nreturn [{ json: { text: `${lines.length} new article(s):\\n` + lines.join('\\n') } }];"
+      }
+    },
+    {
+      "id": "fb27f44f-0b66-52ca-b6d9-5013a55928b2",
+      "name": "Post to #reading",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/reading",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Read RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read RSS": {
+      "main": [
+        [
+          {
+            "node": "About our topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "About our topics": {
+      "main": [
+        [
+          {
+            "node": "Only new articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new articles": {
+      "main": [
+        [
+          {
+            "node": "Format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format": {
+      "main": [
+        [
+          {
+            "node": "Post to #reading",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "ee047a4336355c"
+}

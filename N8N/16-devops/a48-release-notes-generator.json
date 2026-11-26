@@ -1,0 +1,142 @@
+{
+  "name": "A48 Release Notes Generator",
+  "nodes": [
+    {
+      "id": "876db116-0a84-5340-a019-f07e7fc29ffb",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "9992d315-c398-56de-916a-fb344ac1cbda",
+      "name": "Get commits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/github/repos/parottasalna/shop/commits",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lab-github",
+          "name": "Mock GitHub token"
+        }
+      }
+    },
+    {
+      "id": "a563e28f-aa61-5b1c-8a52-9e306b4cfdd7",
+      "name": "Group by type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const titles = { feat: 'New', fix: 'Fixed', docs: 'Docs', chore: 'Maintenance' };\nconst groups = {};\nfor (const { json: c } of $input.all()) {\n  const [, type, text] = c.message.match(/^(\\w+):\\s*(.*)$/) || [, 'chore', c.message];\n  (groups[type] ||= []).push(`- ${text} (@${c.author})`);\n}\nconst md = Object.entries(groups).map(([t, lines]) => `### ${titles[t] || t}\\n${lines.join('\\n')}`).join('\\n\\n');\nreturn [{ json: { version: 'v1.5.0', markdown: `## Release v1.5.0\\n\\n${md}` } }];"
+      }
+    },
+    {
+      "id": "3282abcd-39a6-5cc9-8fec-ba6df8d81dee",
+      "name": "Save release notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/releases",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "118dd98c-574b-5ba4-9446-ec74c8a5b11e",
+      "name": "Announce",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/releases",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $(\"Group by type\").item.json.markdown } }}"
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get commits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get commits": {
+      "main": [
+        [
+          {
+            "node": "Group by type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group by type": {
+      "main": [
+        [
+          {
+            "node": "Save release notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save release notes": {
+      "main": [
+        [
+          {
+            "node": "Announce",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "d52538029e935e"
+}

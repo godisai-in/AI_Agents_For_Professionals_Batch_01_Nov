@@ -1,0 +1,188 @@
+{
+  "name": "A25 Welcome Email On Signup",
+  "nodes": [
+    {
+      "id": "7a091425-ebdf-5255-a34b-1bd19518eff6",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "signup",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7d542793-b851-597d-8e92-f94b870fe930"
+    },
+    {
+      "id": "8558627d-3579-5a66-bfda-f222eb10ca37",
+      "name": "Has an email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "37c6dcd5-61b2-4b99-b288-9e4af5556f76",
+              "leftValue": "={{ $json.body.email }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "46447725-d085-51ba-93a2-adf28c65fff5",
+      "name": "Send welcome email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $json.body.email }}",
+        "subject": "=Welcome to Parottasalna, {{ $json.body.name }}!",
+        "emailFormat": "html",
+        "options": {},
+        "html": "=<h2>Welcome, {{ $json.body.name }}!</h2>\n<p>Thanks for joining. Here is what to do next:</p>\n<ol><li>Pick a course</li><li>Join the WhatsApp community</li><li>Attend this week's live session</li></ol>\n<p>— Team Parottasalna</p>"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "515960d8-f8f1-5672-a9b6-2590c3dfcb3f",
+      "name": "Save the user",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/users",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"name\": $(\"Webhook\").item.json.body.name, \"email\": $(\"Webhook\").item.json.body.email, \"welcomed\": true } }}"
+      }
+    },
+    {
+      "id": "c273f45b-681c-5937-bd90-7f13c3456138",
+      "name": "200 Sent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"message\": \"Welcome email sent\" } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "63550af1-7e33-50df-b0f5-6d481daff469",
+      "name": "422 Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        280,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": false, \"error\": \"invalid email\" } }}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Has an email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has an email?": {
+      "main": [
+        [
+          {
+            "node": "Send welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "422 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send welcome email": {
+      "main": [
+        [
+          {
+            "node": "Save the user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the user": {
+      "main": [
+        [
+          {
+            "node": "200 Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "4be177e099f65b"
+}

@@ -1,0 +1,83 @@
+{
+  "name": "A61b Call The Notifier",
+  "nodes": [
+    {
+      "id": "66d6aa2c-b67b-5844-a84f-0432b93ac489",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b5e9483a-824a-5dca-99ff-3ef13e3da063",
+      "name": "Three messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [\n  { json: { channel: 'ops', text: 'Backup finished', severity: 'info' } },\n  { json: { channel: 'ops', text: 'Disk is 85% full', severity: 'warning' } },\n  { json: { channel: 'oncall', text: 'Database is unreachable', severity: 'critical' } },\n];"
+      }
+    },
+    {
+      "id": "b2f61e23-d62c-5c11-8027-ccee963dea6b",
+      "name": "Run the notifier",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "38636c0bb7b551"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Three messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Three messages": {
+      "main": [
+        [
+          {
+            "node": "Run the notifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "e3aae8dbc66c50"
+}

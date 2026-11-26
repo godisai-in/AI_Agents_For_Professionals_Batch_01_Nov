@@ -1,0 +1,246 @@
+{
+  "name": "A45 Monthly Invoice Generator",
+  "nodes": [
+    {
+      "id": "ae2d7ebe-d7c2-5a8d-92ec-7a187a545c13",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 1 * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8ed64112-1db9-56cc-a0e9-150a7000afaf",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e94f2a3a-76ef-5430-b899-978fc6925291",
+      "name": "Get customers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/users",
+        "options": {}
+      }
+    },
+    {
+      "id": "641cb3c3-a9f9-53f7-bb09-ece7c4f9d77e",
+      "name": "Paid plans only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8ab26c57-94bf-43a7-8772-0cf92968678b",
+              "leftValue": "={{ $json.plan }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "free"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2914a8bd-4f18-5b37-9e63-ca42ca42b1e8",
+      "name": "Build the invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const prices = { pro: 499, team: 1999 };\nconst month = $now.toFormat('LLLL yyyy');\nreturn $input.all().map((item, i) => {\n  const c = item.json;\n  const base = prices[c.plan];\n  const gst = Math.round(base * 18) / 100;\n  const number = `INV-${$now.toFormat('yyyyLL')}-${String(c.id).padStart(3, '0')}`;\n  const html = `<html><body><h1>Invoice ${number}</h1><p>Billed to ${c.name} (${c.email})</p>\n<table border=\"1\" cellpadding=\"6\"><tr><td>${c.plan} plan, ${month}</td><td>₹${base}</td></tr>\n<tr><td>GST 18%</td><td>₹${gst}</td></tr><tr><td><b>Total</b></td><td><b>₹${base + gst}</b></td></tr></table></body></html>`;\n  return { json: { number, email: c.email, name: c.name, total: Math.round((base + gst) * 100) / 100, html } };\n});"
+      }
+    },
+    {
+      "id": "eb05d931-4690-59df-beac-ece78eb828f0",
+      "name": "HTML to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "html",
+        "options": {
+          "fileName": "={{ $json.number }}.html",
+          "mimeType": "text/html"
+        }
+      }
+    },
+    {
+      "id": "fa8b084b-2eb6-5ae1-a8e6-92353b8f1093",
+      "name": "Email the invoice",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $('Build the invoice').item.json.email }}",
+        "subject": "=Invoice {{ $('Build the invoice').item.json.number }}",
+        "emailFormat": "text",
+        "options": {
+          "attachments": "data"
+        },
+        "text": "=Hi {{ $('Build the invoice').item.json.name }}, your invoice for ₹{{ $('Build the invoice').item.json.total }} is attached."
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "3137ae29-a436-5de2-b7af-72cdd533826c",
+      "name": "Record in ledger",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/ledger",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"invoice\": $(\"Build the invoice\").item.json.number, \"total\": $(\"Build the invoice\").item.json.total } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get customers": {
+      "main": [
+        [
+          {
+            "node": "Paid plans only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid plans only": {
+      "main": [
+        [
+          {
+            "node": "Build the invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the invoice": {
+      "main": [
+        [
+          {
+            "node": "HTML to file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML to file": {
+      "main": [
+        [
+          {
+            "node": "Email the invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email the invoice": {
+      "main": [
+        [
+          {
+            "node": "Record in ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "aaeb161b95535a"
+}

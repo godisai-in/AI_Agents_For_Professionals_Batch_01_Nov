@@ -1,0 +1,235 @@
+{
+  "name": "A37 Lead Capture To CRM",
+  "nodes": [
+    {
+      "id": "f519d2f5-3530-50b9-86b3-9a1fd6054b57",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "34b499d8-6634-5a78-b4d2-cfd8876e3c11"
+    },
+    {
+      "id": "0191125d-5bc4-5830-a33d-2f133fa9010b",
+      "name": "Clean the lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a180ce53-9336-4a81-a45c-f2fef59845a6",
+              "name": "name",
+              "value": "={{ $json.body.name.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "85846f33-b374-4f64-b8bb-6850adc19af2",
+              "name": "email",
+              "value": "={{ $json.body.email.trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "84847618-7235-4669-9c40-eee910fa7a37",
+              "name": "company",
+              "value": "={{ $json.body.company || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "7a17336d-4adb-40d1-87de-ffb0d64678ac",
+              "name": "city",
+              "value": "={{ $json.body.city || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "d00eddec-9347-4c23-9057-6041e5d477f4",
+              "name": "source",
+              "value": "={{ $json.body.source || 'website' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "23070ef6-fbbf-5d04-8e8e-a679c12bb8e7",
+      "name": "Pick the sales rep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const reps = { Chennai: 'asha@sales.example', Coimbatore: 'ravi@sales.example', Madurai: 'ravi@sales.example' };\nconst lead = $json;\nreturn [{ json: { ...lead, rep: reps[lead.city] || 'meena@sales.example' } }];"
+      }
+    },
+    {
+      "id": "8ef33162-20ef-554c-b07d-783413508269",
+      "name": "Create CRM contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/store/crm-contacts",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      }
+    },
+    {
+      "id": "78da65b0-a7ef-5503-ac44-a45c65c905a7",
+      "name": "Email the rep",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $('Pick the sales rep').item.json.rep }}",
+        "subject": "=New lead: {{ $('Pick the sales rep').item.json.name }} ({{ $('Pick the sales rep').item.json.company }})",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=A new lead came from {{ $('Pick the sales rep').item.json.source }}.\n\nName: {{ $('Pick the sales rep').item.json.name }}\nEmail: {{ $('Pick the sales rep').item.json.email }}\nCity: {{ $('Pick the sales rep').item.json.city }}\n\nPlease call within 1 hour."
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "2bd1bfee-cb1e-50b6-a3a4-b5fa6b38e75f",
+      "name": "Tell #sales",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/sales",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"New lead \" + $(\"Pick the sales rep\").item.json.name + \" → \" + $(\"Pick the sales rep\").item.json.rep } }}"
+      }
+    },
+    {
+      "id": "7752c678-ba1c-52d4-9361-b147d903540c",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"assigned_to\": $(\"Pick the sales rep\").item.json.rep } }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Clean the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean the lead": {
+      "main": [
+        [
+          {
+            "node": "Pick the sales rep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the sales rep": {
+      "main": [
+        [
+          {
+            "node": "Create CRM contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM contact": {
+      "main": [
+        [
+          {
+            "node": "Email the rep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email the rep": {
+      "main": [
+        [
+          {
+            "node": "Tell #sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell #sales": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "be0d20cc089256"
+}

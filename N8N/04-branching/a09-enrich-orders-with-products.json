@@ -1,0 +1,241 @@
+{
+  "name": "A09 Enrich Orders With Products",
+  "nodes": [
+    {
+      "id": "29e30d57-cf8d-5eeb-9e24-c09c63b63e2d",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "078f8aa7-f3c7-537a-9cda-0baab1f5c676",
+      "name": "Get orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/orders",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c02bc6a4-2ca0-550e-8d57-b9878ccfab05",
+      "name": "One item per order",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "5240069a-36ae-5758-b24e-f3732d3720da",
+      "name": "Keep order id",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0c76c0ab-0d06-4a5e-ab3c-caa9aaf76b18",
+              "name": "order_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "670af681-d6d8-54b4-b930-1b33652e2c3a",
+      "name": "Get products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        370
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/products",
+        "options": {}
+      }
+    },
+    {
+      "id": "40e0c9fb-e456-5096-b526-5fcb52a80993",
+      "name": "Join on sku",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByFields",
+        "fieldsToMatchString": "sku",
+        "joinMode": "keepMatches"
+      }
+    },
+    {
+      "id": "aa619ca0-79f0-5d84-9683-99d00fcf9701",
+      "name": "Pick fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fe6be7eb-2641-4377-9cb9-cf65a5d69f45",
+              "name": "order",
+              "value": "={{ $json.order_id }}",
+              "type": "number"
+            },
+            {
+              "id": "59de88f5-f1e3-463b-b637-55368eb477be",
+              "name": "product",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f5b8ffc1-a6f4-4da6-8a26-1fc09d12715b",
+              "name": "qty",
+              "value": "={{ $json.qty }}",
+              "type": "number"
+            },
+            {
+              "id": "9d79d81f-0b58-4dd4-bf24-492fac8112e6",
+              "name": "unit_price",
+              "value": "={{ $json.price }}",
+              "type": "number"
+            },
+            {
+              "id": "c53b6b2b-f391-493b-8879-594f7655a7e7",
+              "name": "line_total",
+              "value": "={{ $json.qty * $json.price }}",
+              "type": "number"
+            },
+            {
+              "id": "cca32582-cb27-4108-91a4-fcaff4b820f8",
+              "name": "stock_after",
+              "value": "={{ $json.stock - $json.qty }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get orders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get orders": {
+      "main": [
+        [
+          {
+            "node": "One item per order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per order": {
+      "main": [
+        [
+          {
+            "node": "Keep order id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep order id": {
+      "main": [
+        [
+          {
+            "node": "Join on sku",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get products": {
+      "main": [
+        [
+          {
+            "node": "Join on sku",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join on sku": {
+      "main": [
+        [
+          {
+            "node": "Pick fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "54c4f9abc80d5e"
+}

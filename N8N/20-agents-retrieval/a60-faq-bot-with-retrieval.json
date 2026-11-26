@@ -1,0 +1,206 @@
+{
+  "name": "A60 FAQ Bot With Retrieval",
+  "nodes": [
+    {
+      "id": "2fa915a6-ec17-562a-b76b-4e219552da02",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "faq",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "9837aa0e-e3a2-5fbb-9158-da7adf11161a"
+    },
+    {
+      "id": "a181d65d-eba0-5061-975d-f099fa5e5462",
+      "name": "Load FAQ articles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/faqs",
+        "options": {}
+      }
+    },
+    {
+      "id": "6e2c0bc9-667b-5439-a71b-cef4707b40ce",
+      "name": "Find the best matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const words = s => new Set(s.toLowerCase().split(/\\W+/).filter(w => w.length > 3));\nconst question = words($('Webhook').first().json.body.question);\nconst scored = $input.all().map(i => {\n  const doc = i.json;\n  const overlap = [...words(doc.q + ' ' + doc.a)].filter(w => question.has(w)).length;\n  return { ...doc, overlap };\n}).sort((a, b) => b.overlap - a.overlap).slice(0, 2);\nreturn [{ json: { question: $('Webhook').first().json.body.question, sources: scored.filter(s => s.overlap > 0), context: scored.filter(s => s.overlap > 0).map(s => s.a).join('\\n') } }];"
+      }
+    },
+    {
+      "id": "c2f0affa-a903-5f94-b918-7da24b9aef2f",
+      "name": "Anything relevant?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "36652173-b313-46c4-ac3a-4c7b6af0181d",
+              "leftValue": "={{ $json.sources.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "61286c58-7d4e-5cd2-9830-816497cb8e0e",
+      "name": "Answer from the context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You reply to a customer using only the given context.\" }, { \"role\": \"user\", \"content\": \"name: there. Context: \" + $json.context + \" Question: \" + $json.question } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "3447969a-b5d4-5230-a832-466c644dc5db",
+      "name": "Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": $json.choices[0].message.content, \"sources\": $(\"Find the best matches\").item.json.sources.map(s => s.q) } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "18d1e8ea-b5c6-5c14-bcbc-6b75bcda0383",
+      "name": "Do not guess",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        370
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": \"I do not know. A human will follow up.\", \"sources\": [] } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Load FAQ articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load FAQ articles": {
+      "main": [
+        [
+          {
+            "node": "Find the best matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the best matches": {
+      "main": [
+        [
+          {
+            "node": "Anything relevant?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything relevant?": {
+      "main": [
+        [
+          {
+            "node": "Answer from the context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Do not guess",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer from the context": {
+      "main": [
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "cda88a8cf90c54"
+}

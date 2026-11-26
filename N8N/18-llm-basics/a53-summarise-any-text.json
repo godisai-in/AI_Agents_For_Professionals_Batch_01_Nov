@@ -1,0 +1,88 @@
+{
+  "name": "A53 Summarise Any Text",
+  "nodes": [
+    {
+      "id": "9c22583b-d146-5d3c-a220-3bd10c31fe29",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "summarize",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "99aa3982-f8ca-520f-855b-660cac271ad3"
+    },
+    {
+      "id": "b876dedc-8518-590c-934e-78c65af63f75",
+      "name": "Ask the model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You summarise text in two sentences.\" }, { \"role\": \"user\", \"content\": $json.body.text } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "4b68b0fc-8902-5bb5-bedb-a5a0cdf7a1f4",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"summary\": $json.choices[0].message.content, \"tokens\": $json.usage.total_tokens } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Ask the model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the model": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "9bee8174d8cc5a"
+}

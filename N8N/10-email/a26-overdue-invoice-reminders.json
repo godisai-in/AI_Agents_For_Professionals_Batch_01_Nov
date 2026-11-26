@@ -1,0 +1,231 @@
+{
+  "name": "A26 Overdue Invoice Reminders",
+  "nodes": [
+    {
+      "id": "6637f3bb-f223-5983-89c5-0c34422e7f07",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6c0d523b-cc11-58de-973f-03fdd88d0703",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "85bab84c-00b9-5b43-b596-8344df54cff1",
+      "name": "Get invoices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/invoices",
+        "options": {}
+      }
+    },
+    {
+      "id": "aff373ae-723e-579d-88a4-c3c0abe78400",
+      "name": "Unpaid and past due",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2812188f-bacc-4cfa-9666-7e4d5cc6ec13",
+              "leftValue": "={{ $json.paid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            },
+            {
+              "id": "0775da6c-a02a-43fb-ad83-1f492a5c959f",
+              "leftValue": "={{ DateTime.fromISO($json.due) < $now }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0e6879f-336d-572b-ab04-ac183e12d0ba",
+      "name": "Work out days late",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a377172-06e3-4720-8a13-eabf535eff64",
+              "name": "days_late",
+              "value": "={{ Math.floor($now.diff(DateTime.fromISO($json.due), 'days').days) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "9b1fdfef-7762-54ae-b51f-1646f85b9b4f",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Reminder: invoice {{ $json.id }} is {{ $json.days_late }} days overdue",
+        "emailFormat": "text",
+        "options": {},
+        "text": "=Hello {{ $json.customer }},\n\nInvoice {{ $json.id }} for ₹{{ $json.amount }} was due on {{ $json.due }} ({{ $json.days_late }} days ago).\nPlease pay at your earliest convenience.\n\nThank you,\nAccounts team"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    },
+    {
+      "id": "236bcfaa-7468-56c9-a081-51a850fdc6ff",
+      "name": "Tell finance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/finance",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Reminder sent to \" + $(\"Work out days late\").item.json.customer + \" for \" + $(\"Work out days late\").item.json.id } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Get invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get invoices": {
+      "main": [
+        [
+          {
+            "node": "Unpaid and past due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unpaid and past due": {
+      "main": [
+        [
+          {
+            "node": "Work out days late",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work out days late": {
+      "main": [
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder": {
+      "main": [
+        [
+          {
+            "node": "Tell finance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "d6d2a9a6a8b653"
+}

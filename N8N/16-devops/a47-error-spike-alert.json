@@ -1,0 +1,180 @@
+{
+  "name": "A47 Error Spike Alert",
+  "nodes": [
+    {
+      "id": "ab390c67-a185-50c2-8b2f-991b0cbcded0",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0d9543dd-63b2-5a8e-81dc-5158f300e189",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b97ce416-02a5-5f8f-9027-6957f4186cc6",
+      "name": "Fetch recent logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/logs",
+        "options": {}
+      }
+    },
+    {
+      "id": "cd3ff74a-6d70-55f4-a8ef-09d2ff2d5e0d",
+      "name": "Analyse errors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst errors = rows.filter(r => r.level === 'error');\nconst byMsg = {};\nerrors.forEach(e => byMsg[e.message] = (byMsg[e.message] || 0) + 1);\nconst top = Object.entries(byMsg).sort((a, b) => b[1] - a[1])[0] || ['none', 0];\nreturn [{ json: { total: rows.length, errors: errors.length, rate: Math.round(errors.length / rows.length * 1000) / 10, top_message: top[0], top_count: top[1] } }];"
+      }
+    },
+    {
+      "id": "d300426b-aa95-5aab-82e2-277e4b293537",
+      "name": "Over 10 percent errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c1cd3de-f349-4c3a-a0cd-07bf8aeff22e",
+              "leftValue": "={{ $json.rate }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 10
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0ae3d5b-09e3-5eb2-bd87-7b9aaf68dba7",
+      "name": "Page the team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/ops",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Error rate \" + $json.rate + \"% (\" + $json.errors + \"/\" + $json.total + \"). Top: \" + $json.top_message + \" x\" + $json.top_count } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch recent logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Fetch recent logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch recent logs": {
+      "main": [
+        [
+          {
+            "node": "Analyse errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyse errors": {
+      "main": [
+        [
+          {
+            "node": "Over 10 percent errors?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Over 10 percent errors?": {
+      "main": [
+        [
+          {
+            "node": "Page the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "8e3b1375990752"
+}

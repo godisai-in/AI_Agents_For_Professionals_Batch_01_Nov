@@ -1,0 +1,370 @@
+{
+  "name": "A59 Tool Using Agent",
+  "nodes": [
+    {
+      "id": "b0f8e68f-e52d-5fbe-ad0d-93b4d81b9893",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ask",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "5224016e-f78d-52aa-a9b4-afb1182a4655"
+    },
+    {
+      "id": "470d7577-47b1-52f1-994a-ea9fef13e246",
+      "name": "Model picks a tool",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You choose a tool. Respond only with JSON that has a tool field (get_weather or get_order) and an args field (city, or id).\" }, { \"role\": \"user\", \"content\": $json.body.question } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "f9f31879-9e29-5889-9a00-6d7959bdd9fb",
+      "name": "Read the choice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const choice = JSON.parse($json.choices[0].message.content);\nreturn [{ json: { tool: choice.tool, args: choice.args || {}, answer: choice.answer || null } }];"
+      }
+    },
+    {
+      "id": "13d9d11b-5244-5716-a0bb-1e8583728713",
+      "name": "Which tool?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "faee044b-eb3f-498c-aee9-58560d9b2225",
+                    "leftValue": "={{ $json.tool }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "get_weather"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "get_weather"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4e037cb2-d987-4526-a77c-55728ab1b35b",
+                    "leftValue": "={{ $json.tool }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "get_order"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "get_order"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "no tool"
+        }
+      }
+    },
+    {
+      "id": "9ea539d1-878d-52a4-97f9-f4332a165ad2",
+      "name": "Tool: get_weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/weather",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "city",
+              "value": "={{ $json.args.city }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e71d9ebf-8ea6-5307-bbde-5d855117e1cc",
+      "name": "Tool: get_order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        370
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://mock:8000/orders/{{ $json.args.id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "724b0be5-87f9-5e3b-b98f-da0d58c8d7fb",
+      "name": "Answer (weather)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a702bff-3d6b-4944-9ae9-2d31001c24fe",
+              "name": "answer",
+              "value": "={{ $json.city }} is {{ $json.summary }}, {{ $json.temp_c }}°C.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1f6059fa-3983-5aa2-902c-5c89705a3663",
+      "name": "Answer (order)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        370
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0aaa01b2-8d01-46c4-b8d7-2c101fc52324",
+              "name": "answer",
+              "value": "=Order {{ $json.id }}: {{ $json.qty }} × {{ $json.product }}, status {{ $json.status }}.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a296600-5db9-541f-9956-afb0499d95e7",
+      "name": "Answer (no tool)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        760,
+        540
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "abed2f8d-abe4-4157-90fd-c738ca9632a7",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fd2d3ebf-bce0-5dff-b7d9-54498066cb47",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Model picks a tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Model picks a tool": {
+      "main": [
+        [
+          {
+            "node": "Read the choice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the choice": {
+      "main": [
+        [
+          {
+            "node": "Which tool?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which tool?": {
+      "main": [
+        [
+          {
+            "node": "Tool: get_weather",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tool: get_order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer (no tool)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: get_weather": {
+      "main": [
+        [
+          {
+            "node": "Answer (weather)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: get_order": {
+      "main": [
+        [
+          {
+            "node": "Answer (order)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer (weather)": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer (order)": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer (no tool)": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "aba9d1ea73dc5e"
+}

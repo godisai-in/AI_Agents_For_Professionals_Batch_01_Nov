@@ -1,0 +1,175 @@
+{
+  "name": "A34 Uptime Monitor",
+  "nodes": [
+    {
+      "id": "2f2f9a69-ee0e-53c4-aa39-7d76bf9af76c",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1b84a966-5e21-5137-b2ea-d55bd72d7ae9",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "check-now",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "91b8debb-52c7-5941-b48b-ca78e39bbe94"
+    },
+    {
+      "id": "c2bdb738-f7c4-5234-902c-320b04725437",
+      "name": "Services",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return ['website','api','payments','search','docs'].map(s => ({ json: { service: s } }));"
+      }
+    },
+    {
+      "id": "508a5750-fe88-5b9b-aa24-508c8acd44a9",
+      "name": "Ping the service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://mock:8000/status/{{ $('Services').item.json.service }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5fb3efb2-c357-5600-8bb8-90c33c79f657",
+      "name": "Only report changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// remember the last state of each service between runs\nconst memory = $getWorkflowStaticData('global');\nmemory.state = memory.state || {};\nconst out = [];\nfor (const item of $input.all()) {\n  const service = $('Services').all()[item.pairedItem?.item ?? 0].json.service;\n  const up = item.json.statusCode === 200;\n  const was = memory.state[service] ?? 'unknown';\n  const now = up ? 'up' : 'down';\n  if (was !== now && !(was === 'unknown' && now === 'up')) out.push({ json: { service, was, now, code: item.json.statusCode } });\n  memory.state[service] = now;\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "66593a4d-aeea-5419-8cf4-c8e65fd04724",
+      "name": "Tell the team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/ops",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": ($json.now === \"down\" ? \"\" : \"\") + $json.service + \" is \" + $json.now + \" (HTTP \" + $json.code + \")\" } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Services",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Services",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Services": {
+      "main": [
+        [
+          {
+            "node": "Ping the service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping the service": {
+      "main": [
+        [
+          {
+            "node": "Only report changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only report changes": {
+      "main": [
+        [
+          {
+            "node": "Tell the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "c8f86ded69a95d"
+}

@@ -1,0 +1,116 @@
+{
+  "name": "A32 Archive Old Events",
+  "nodes": [
+    {
+      "id": "116275e5-1de4-5bea-8b46-95cdc64c262b",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * 0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "82dadd27-973f-5d36-bfa2-e17fefaa8a69",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bcb51d82-28ce-5310-8aa3-aadb94349144",
+      "name": "Move rows older than 90 days",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH moved AS (\n  DELETE FROM events WHERE created_at < now() - interval '90 days' RETURNING *\n), copied AS (\n  INSERT INTO events_archive SELECT * FROM moved RETURNING id\n)\nSELECT count(*)::int AS archived FROM copied",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "25be4f7b-9b10-561f-aad5-2063774c3a73",
+      "name": "Log it",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/ops",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"Archived \" + $json.archived + \" old events\" } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Move rows older than 90 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Move rows older than 90 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move rows older than 90 days": {
+      "main": [
+        [
+          {
+            "node": "Log it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "e35a34b500f656"
+}

@@ -1,0 +1,224 @@
+{
+  "name": "A33 Deploy Notification",
+  "nodes": [
+    {
+      "id": "83122fe9-7dd1-552f-a43e-67aa618b8471",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deploy",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "8948bf66-682a-570b-be1f-a68eb7f22d68"
+    },
+    {
+      "id": "97243056-8e59-5bbd-bb54-3a972b52dd98",
+      "name": "Did it work?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c5bd7128-ef54-4263-b061-94c5c7699549",
+                    "leftValue": "={{ $json.body.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "success"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "success"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b98d3fe5-eaa3-4465-a6c8-b9f170254c95",
+                    "leftValue": "={{ $json.body.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "failed"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "failed"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unknown"
+        }
+      }
+    },
+    {
+      "id": "412e84af-15ce-5fc7-9737-e9646050763c",
+      "name": "Post success",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/deploys",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"\" + $json.body.app + \" \" + $json.body.version + \" deployed by \" + $json.body.by } }}"
+      }
+    },
+    {
+      "id": "de5bd04d-1313-5765-87c2-2c0925578992",
+      "name": "Post failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        370
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/sink/deploys",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": \"\" + $json.body.app + \" \" + $json.body.version + \" FAILED. Check the logs.\", \"mention\": \"@oncall\" } }}"
+      }
+    },
+    {
+      "id": "413f85f2-d778-5a96-a840-6373eff9a4e3",
+      "name": "Done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"posted\": true } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "6382a373-e31c-532d-8dd0-65cb44b5ed06",
+      "name": "Ignored",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        280,
+        540
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"posted\": false, \"reason\": \"unknown status\" } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Did it work?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did it work?": {
+      "main": [
+        [
+          {
+            "node": "Post success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post success": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post failure": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "a85e9eece09e55"
+}

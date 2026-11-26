@@ -1,0 +1,386 @@
+{
+  "name": "A63 Shop Operations Briefing",
+  "nodes": [
+    {
+      "id": "f84a6ac4-b57b-50ed-aa21-ccfd8e81d286",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "01587ddd-33b1-554a-99b6-9891018ed195",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        370
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6daee7b7-cf3a-5fda-8b97-889a3de68fcd",
+      "name": "Yesterday's numbers",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT count(*)::int AS orders, coalesce(sum(amount),0)::float AS revenue FROM orders",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      }
+    },
+    {
+      "id": "cbba5006-695b-57e2-9cd6-0369d16c3fe1",
+      "name": "Low stock",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT name, stock FROM products WHERE stock <= reorder_level ORDER BY stock",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lab-postgres",
+          "name": "Lab Postgres"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "44e8e499-1e56-5c4f-92eb-c6cc5dca9611",
+      "name": "Low stock list",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "low",
+        "options": {}
+      }
+    },
+    {
+      "id": "58a08f46-60ba-5821-b4f8-7c335170b728",
+      "name": "Open tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/tickets",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1eab6ebc-38c3-5e56-9a01-0390fe42edf3",
+      "name": "Classify the ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:8000/v1/chat/completions",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mock-llm\", \"temperature\": 0, \"messages\": [ { \"role\": \"system\", \"content\": \"You classify a support ticket. Answer with one word: billing, outage, feature_request, question or other.\" }, { \"role\": \"user\", \"content\": $json.subject + \". \" + $json.body } ] } }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "54663877-c8fe-52de-a09b-9b0623dac8b8",
+      "name": "Tag",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "546c24ff-6967-4f11-ac1c-48cdc1109099",
+              "name": "subject",
+              "value": "={{ $('Open tickets').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "09d43af2-3939-4d37-8b51-a6ebdbc5b28c",
+              "name": "category",
+              "value": "={{ $json.choices[0].message.content.trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7f0b4af4-b0c1-5802-8467-26a10a4cb5d5",
+      "name": "All tags",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        200
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "tickets",
+        "options": {}
+      }
+    },
+    {
+      "id": "8c7f8b53-520e-53f2-b5d8-5e71e612f8f3",
+      "name": "Recent logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock:8000/logs",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "79727c30-d122-551d-96df-b51a205917fd",
+      "name": "Write the briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const sales = $('Yesterday\\'s numbers').first().json;\nconst low = $('Low stock list').first().json.low;\nconst tickets = $('All tags').first().json.tickets;\nconst rows = $input.all().map(i => i.json);\nconst errors = rows.filter(r => r.level === 'error').length;\nconst byCat = {};\ntickets.forEach(t => byCat[t.category] = (byCat[t.category] || 0) + 1);\nconst text = [\n  `Orders: ${sales.orders}, revenue ₹${sales.revenue}`,\n  `Low stock: ${low.length ? low.map(l => `${l.name} (${l.stock})`).join(', ') : 'none'}`,\n  `Tickets: ${Object.entries(byCat).map(([k, v]) => `${k} ${v}`).join(', ')}`,\n  `Errors in the last log window: ${errors} of ${rows.length}`,\n].join('\\n');\nreturn [{ json: { text, severity: errors / rows.length > 0.1 ? 'warning' : 'info', channel: 'ops' } }];"
+      }
+    },
+    {
+      "id": "0892882a-46cd-5c9b-aca9-375bb9a10dae",
+      "name": "Send with the notifier",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "38636c0bb7b551"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "6a0822ca-e427-5e9f-ae11-f4481c4d19a3",
+      "name": "Email the founder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2200,
+        370
+      ],
+      "parameters": {
+        "fromEmail": "n8n Lab <lab@parottasalna.example>",
+        "toEmail": "founder@parottasalna.example",
+        "subject": "Shop operations briefing",
+        "emailFormat": "text",
+        "options": {},
+        "text": "={{ $('Write the briefing').item.json.text }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lab-smtp",
+          "name": "Mailpit (lab)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Yesterday's numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Yesterday's numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yesterday's numbers": {
+      "main": [
+        [
+          {
+            "node": "Low stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Low stock": {
+      "main": [
+        [
+          {
+            "node": "Low stock list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Low stock list": {
+      "main": [
+        [
+          {
+            "node": "Open tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open tickets": {
+      "main": [
+        [
+          {
+            "node": "Classify the ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify the ticket": {
+      "main": [
+        [
+          {
+            "node": "Tag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag": {
+      "main": [
+        [
+          {
+            "node": "All tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All tags": {
+      "main": [
+        [
+          {
+            "node": "Recent logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recent logs": {
+      "main": [
+        [
+          {
+            "node": "Write the briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the briefing": {
+      "main": [
+        [
+          {
+            "node": "Send with the notifier",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email the founder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "f5393029e1f55a"
+}

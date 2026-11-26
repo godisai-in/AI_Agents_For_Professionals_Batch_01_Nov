@@ -1,0 +1,56 @@
+{
+  "name": "A02 Webhook Echo",
+  "nodes": [
+    {
+      "id": "d524e77d-5b9f-566c-8574-ba038bace15d",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "8b657e49-e4e1-57b4-ae62-3bd63ef9609b"
+    },
+    {
+      "id": "a9cf97a4-728d-54f9-9e48-f0eed08c21e1",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        40,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"received\": $json.body, \"method\": $json.headers[\"content-type\"], \"at\": $now.toISO() } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "8d083e58982c57"
+}
