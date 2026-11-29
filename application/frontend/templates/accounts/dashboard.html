@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Your workspace{% endblock %}
+{% block content %}
+<section class="auth-card dashboard-card" aria-labelledby="page-title">
+  <div class="eyebrow">YOUR WORKSPACE</div>
+  <h1 id="page-title">You’re signed in</h1>
+  <p class="intro">Signed in as <strong>{{ request.user.email }}</strong>.</p>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button class="secondary-button" type="submit">Sign out</button>
+  </form>
+</section>
+{% endblock %}

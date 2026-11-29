@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="auth-card" aria-labelledby="page-title">
+  <div class="eyebrow">WELCOME BACK</div>
+  <h1 id="page-title">Sign in to your account</h1>
+  <p class="intro">Enter your details to continue to your workspace.</p>
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="error-summary" role="alert">We couldn’t sign you in with that email or password. Check your details and try again.</div>{% endif %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <div class="field">
+      <label for="id_username">Email address</label>
+      <input id="id_username" type="email" name="username" value="{{ form.username.value|default:'' }}" autocomplete="email" placeholder="you@example.com" required autofocus>
+      {% for error in form.username.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_password">Password</label>
+      <input id="id_password" type="password" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+      {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <button class="primary-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+  </form>
+  <p class="auth-switch">New to Northstar? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+</section>
+{% endblock %}
